@@ -9,6 +9,7 @@ plugins {
 
 ext {
     compileSdk = 37
+    compileSdkMinorApiLevel = 2
     minSdk = 24
     targetSdk = 37
 

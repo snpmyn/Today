@@ -8,7 +8,11 @@ android {
     // 可统一用一个 namespace
     // 主要影响生成的 R 类和 BuildConfig 包名
     namespace 'com.zsp.youmeng'
-    compileSdk rootProject.ext.compileSdk
+    compileSdk {
+        version = release(rootProject.ext.compileSdk) {
+            minorApiLevel = rootProject.ext.compileSdkMinorApiLevel
+        }
+    }
 
     defaultConfig {
         minSdk rootProject.ext.minSdk
