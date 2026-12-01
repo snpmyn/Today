@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 
 import com.google.android.material.button.MaterialButton;
 import com.zsp.today.R;
+import com.zsp.today.basic.restore.kit.RestoreHomeComeDataBaseTableKit;
 import com.zsp.today.module.homecome.kit.HomeComeActivityKit;
 
 import pool.base.BasePoolActivity;
@@ -92,8 +93,11 @@ public class HomeComeActivity extends BasePoolActivity implements View.OnClickLi
     protected void startLogic() {
         // 设置背景
         homeComeActivityKit.setBackground(this, homeComeActivityIvBackground);
-        // 展示
-        homeComeActivityKit.display(this, homeComeActivitySfrv);
+        // 恢复归心数据库表
+        RestoreHomeComeDataBaseTableKit.getInstance().restoreHomeComeDataBaseTable(this, () -> {
+            // 展示
+            homeComeActivityKit.display(HomeComeActivity.this, homeComeActivitySfrv);
+        });
     }
 
     @Override
