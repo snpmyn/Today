@@ -63,6 +63,19 @@ public class MineFragmentKit {
     private BocLottieCommonDialog bocLottieCommonDialog;
 
     /**
+     * 获取使用指南材料对话框配套元件
+     *
+     * @return 使用指南材料对话框配套元件
+     */
+    @NonNull
+    private static UseGuideMaterialAlertDialogKit getUseGuideMaterialAlertDialogKit() {
+        UseGuideMaterialAlertDialogKit useGuideMaterialAlertDialogKit = new UseGuideMaterialAlertDialogKit();
+        useGuideMaterialAlertDialogKit.prepareData("步骤一", MoodEmojiKit.Mood.FOLDER.getEmoji() + " 删除数据 " + MoodEmojiKit.Mood.FOLDER.getEmoji() + "\n\n删除账目数据\n删除险情数据\n删除归心数据", "等下", "下一步");
+        useGuideMaterialAlertDialogKit.prepareData("步骤二", MoodEmojiKit.Mood.FOLDER.getEmoji() + " 恢复数据 " + MoodEmojiKit.Mood.FOLDER.getEmoji() + "\n\nDocuments 文件夹下数据备份文件\n\n恢复账目数据\n恢复险情数据\n恢复归心数据", "上一步", "去重置");
+        return useGuideMaterialAlertDialogKit;
+    }
+
+    /**
      * 设置昵称
      *
      * @param appCompatActivity 活动
@@ -170,23 +183,10 @@ public class MineFragmentKit {
                     bocLottieCommonDialog = null;
                     BocDialogKit.getInstance(appCompatActivity).end();
                     // 恢复
-                    RestoreKit.getInstance().restore(appCompatActivity, null);
+                    RestoreKit.getInstance().restore(appCompatActivity);
                 }));
             }
         });
-    }
-
-    /**
-     * 获取使用指南材料对话框配套元件
-     *
-     * @return 使用指南材料对话框配套元件
-     */
-    @NonNull
-    private static UseGuideMaterialAlertDialogKit getUseGuideMaterialAlertDialogKit() {
-        UseGuideMaterialAlertDialogKit useGuideMaterialAlertDialogKit = new UseGuideMaterialAlertDialogKit();
-        useGuideMaterialAlertDialogKit.prepareData("步骤一", MoodEmojiKit.Mood.FOLDER.getEmoji() + " 删除数据 " + MoodEmojiKit.Mood.FOLDER.getEmoji() + "\n\n删除账目数据\n删除险情数据\n删除归心数据", "等下", "下一步");
-        useGuideMaterialAlertDialogKit.prepareData("步骤二", MoodEmojiKit.Mood.FOLDER.getEmoji() + " 恢复数据 " + MoodEmojiKit.Mood.FOLDER.getEmoji() + "\n\nDocuments 文件夹下数据备份文件\n\n恢复账目数据\n恢复险情数据\n恢复归心数据", "上一步", "去重置");
-        return useGuideMaterialAlertDialogKit;
     }
 
     /**
