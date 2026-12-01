@@ -1,17 +1,47 @@
-*.iml
-.gradle
+# ==========================================
+# 1. 本地环境与密钥 (严禁提交)
+# ==========================================
 /local.properties
+local.properties
+
+# ==========================================
+# 2. 编译产物与缓存
+# ==========================================
+.gradle
+/build
+**/build/
+*.iml
+/.idea/modules.xml
 /.idea/caches
 /.idea/libraries
-.idea/gradle.xml
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.idea/deploymentTargetSelector.xml
-.DS_Store
-/build
-/captures
+
+# NDK / 原生编译产物
 .externalNativeBuild
 .cxx
-local.properties
+
+# Android Studio 分析与性能快照
+/captures
+
+# ==========================================
+# 3. IDE 个人私有配置与状态 (必须忽略)
+# ==========================================
+.idea/misc.xml
+/.idea/workspace.xml
+.idea/gradle.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+/.idea/deploymentTargetSelector.xml
+.idea/shelf/
+.idea/dictionaries/
+.idea/usageTracker.xml
+.idea/tasks.xml
+
+# ==========================================
+# 4. 系统缓存文件与临时目录
+# ==========================================
+.DS_Store
+Thumbs.db
+ehthumbs.db
+crop-engine/tmp/
+luban/tmp/
+tmp/
