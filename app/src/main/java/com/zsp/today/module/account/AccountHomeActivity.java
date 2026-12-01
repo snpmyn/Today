@@ -9,6 +9,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
 import com.zsp.today.R;
+import com.zsp.today.basic.restore.kit.RestoreAccountDataBaseTableKit;
 import com.zsp.today.basic.value.RxBusConstant;
 import com.zsp.today.module.account.kit.AccountHomeActivityKit;
 import com.zsp.today.module.account.kit.AccountMonthKit;
@@ -120,7 +121,10 @@ public class AccountHomeActivity extends BasePoolActivity implements View.OnClic
      */
     @Override
     protected void startLogic() {
-        accountHomeActivityKit.judgeDisplayAccount(this, accountHomeActivityRv, statusManager, appointYear);
+        RestoreAccountDataBaseTableKit.getInstance().restoreAccountDataBaseTable(this, () -> {
+            // 判断展示账目
+            accountHomeActivityKit.judgeDisplayAccount(AccountHomeActivity.this, accountHomeActivityRv, statusManager, appointYear);
+        });
     }
 
     @Override
