@@ -26,6 +26,10 @@ public class StatusManager {
     public static int BASE_EMPTY_LAYOUT_ID = NO_LAYOUT_ID;
     public static int BASE_RETRY_LAYOUT_ID = NO_LAYOUT_ID;
     /**
+     * 请求码
+     */
+    public static int requestCode = 101;
+    /**
      * 状态布局
      */
     private final StatusLayout statusLayout;
@@ -39,10 +43,6 @@ public class StatusManager {
      * 0 无网络、1 连接失败、2 加载失败、3 加载、4 空、5 内容
      */
     public int statusCode;
-    /**
-     * 请求码
-     */
-    public static int requestCode = 101;
 
     /**
      * constructor
@@ -113,6 +113,8 @@ public class StatusManager {
         setupRetryLayout(statusLayout);
         // 状态布局
         this.statusLayout = statusLayout;
+        // 默认加载
+        showLoading();
     }
 
     @NonNull
