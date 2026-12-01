@@ -190,6 +190,9 @@ public class StatusLayout extends FrameLayout {
             Timber.d("You have already set a loading view and would be instead of this new one.");
         }
         removeView(loadingView);
+        if (null != view) {
+            view.setVisibility(GONE);
+        }
         addView(view);
         mLoadingView = view;
     }
@@ -208,6 +211,9 @@ public class StatusLayout extends FrameLayout {
             Timber.d("You have already set a empty view and would be instead of this new one.");
         }
         removeView(emptyView);
+        if (null != view) {
+            view.setVisibility(GONE);
+        }
         addView(view);
         mEmptyView = view;
     }
@@ -226,6 +232,9 @@ public class StatusLayout extends FrameLayout {
             Timber.d("You have already set a retry view and would be instead of this new one.");
         }
         removeView(retryView);
+        if (null != view) {
+            view.setVisibility(GONE);
+        }
         addView(view);
         mRetryView = view;
     }
