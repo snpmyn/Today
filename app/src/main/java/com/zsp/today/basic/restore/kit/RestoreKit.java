@@ -1,7 +1,5 @@
 package com.zsp.today.basic.restore.kit;
 
-import androidx.appcompat.app.AppCompatActivity;
-
 import com.zsp.today.BuildConfig;
 import com.zsp.today.basic.value.Folder;
 import com.zsp.today.module.account.database.AccountDataBaseTable;
@@ -38,26 +36,6 @@ public class RestoreKit {
 
     public static RestoreKit getInstance() {
         return InstanceHolder.INSTANCE;
-    }
-
-    /**
-     * 恢复
-     *
-     * @param appCompatActivity  活动
-     * @param restoreKitListener 恢复配套元件监听
-     */
-    public void restore(AppCompatActivity appCompatActivity, RestoreKitListener restoreKitListener) {
-        RestoreAccountDataBaseTableKit.getInstance().restoreAccountDataBaseTable(appCompatActivity, restoreKitListener);
-    }
-
-    /**
-     * 恢复配套元件监听
-     */
-    public interface RestoreKitListener {
-        /**
-         * 结束
-         */
-        void end();
     }
 
     private static final class InstanceHolder {

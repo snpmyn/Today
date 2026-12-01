@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.zsp.today.R;
+import com.zsp.today.basic.restore.callback.RestoreCallback;
 import com.zsp.today.basic.restore.value.RestoreConstant;
 import com.zsp.today.basic.value.PublicConstant;
 import com.zsp.today.module.account.database.AccountDataBaseTable;
@@ -37,13 +38,14 @@ public class RestoreAccountDataBaseTableKit {
     /**
      * 恢复账目数据库表
      *
-     * @param appCompatActivity  活动
-     * @param restoreKitListener 恢复配套元件监听
+     * @param appCompatActivity 活动
+     * @param restoreCallback   恢复回调
      */
-    public void restoreAccountDataBaseTable(AppCompatActivity appCompatActivity, RestoreKit.RestoreKitListener restoreKitListener) {
+    public void restoreAccountDataBaseTable(AppCompatActivity appCompatActivity, RestoreCallback restoreCallback) {
         if (MmkvKit.defaultMmkv().decodeBool(RestoreConstant.RESTORE_$_ACCOUNT_DATA_BASE_TABLE)) {
-            // 恢复险情数据库表
-            RestoreDangerousDataBaseTableKit.getInstance().restoreDangerousDataBaseTable(appCompatActivity, restoreKitListener);
+            if (null != restoreCallback) {
+                restoreCallback.end();
+            }
             return;
         }
         RestoreKit.getInstance().bocLottieCommonDialog = BocDialogKit.getInstance(appCompatActivity).bocLottieCommonDialogTwo(BocLottieDialogEnum.LOADING_ONE, appCompatActivity.getString(R.string.restoreAccount), ValueAnimator.INFINITE, null, null);
@@ -55,7 +57,7 @@ public class RestoreAccountDataBaseTableKit {
             if (ListUtils.listIsEmpty(accountDataBaseTables)) {
                 // 无账目数据库表文件数据
                 // 下一步
-                next(appCompatActivity, restoreKitListener, BocLottieDialogEnum.EMPTY_ONE, appCompatActivity.getString(R.string.noAccountAvailable));
+                next(appCompatActivity, restoreCallback, BocLottieDialogEnum.EMPTY_ONE, appCompatActivity.getString(R.string.noAccountAvailable));
             } else {
                 // 有账目数据库表文件数据
                 // 转化存储恢复
@@ -65,13 +67,13 @@ public class RestoreAccountDataBaseTableKit {
                 }
                 if (LitePalKit.getInstance().multiSave(accountDataBaseTableList)) {
                     // 下一步
-                    next(appCompatActivity, restoreKitListener, BocLottieDialogEnum.SUCCESS_ONE, appCompatActivity.getString(R.string.accountHasBeenRestored));
+                    next(appCompatActivity, restoreCallback, BocLottieDialogEnum.SUCCESS_ONE, appCompatActivity.getString(R.string.accountHasBeenRestored));
                 }
             }
         } else {
             // 账目数据库表文件不存在
             // 下一步
-            next(appCompatActivity, restoreKitListener, BocLottieDialogEnum.EMPTY_ONE, appCompatActivity.getString(R.string.noAccountAvailable));
+            next(appCompatActivity, restoreCallback, BocLottieDialogEnum.EMPTY_ONE, appCompatActivity.getString(R.string.noAccountAvailable));
         }
     }
 
@@ -79,16 +81,38 @@ public class RestoreAccountDataBaseTableKit {
      * 下一步
      *
      * @param appCompatActivity   活动
-     * @param restoreKitListener  恢复配套元件监听
+     * @param restoreCallback     恢复回调
      * @param bocLottieDialogEnum BOC Lottie 对话框枚举
      * @param hint                提示
      */
-    private void next(AppCompatActivity appCompatActivity, RestoreKit.RestoreKitListener restoreKitListener, BocLottieDialogEnum bocLottieDialogEnum, String hint) {
+    private void next(AppCompatActivity appCompatActivity, RestoreCallback restoreCallback, BocLottieDialogEnum bocLottieDialogEnum, String hint) {
         MmkvKit.defaultMmkv().encode(RestoreConstant.RESTORE_$_ACCOUNT_DATA_BASE_TABLE, true);
-        TimerKit.getInstance().execute(appCompatActivity, PublicConstant.DELAY_DURATION, () -> RestoreKit.getInstance().bocLottieCommonDialog.update(bocLottieDialogEnum, hint, 0, () -> {
-            // 恢复险情数据库表
-            RestoreDangerousDataBaseTableKit.getInstance().restoreDangerousDataBaseTable(appCompatActivity, restoreKitListener);
-        }));
+        TimerKit.getInstance().execute(appCompatActivity, PublicConstant.DELAY_DURATION, () -> {
+            // 更新
+            RestoreKit.getInstance().bocLottieCommonDialog.update(bocLottieDialogEnum, hint, 0, () -> {
+                // 结束
+                end(appCompatActivity, restoreCallback);
+            });
+        });
+    }
+
+    /**
+     * 结束
+     *
+     * @param appCompatActivity 活动
+     * @param restoreCallback   恢复回调
+     */
+    private void end(AppCompatActivity appCompatActivity, RestoreCallback restoreCallback) {
+        // 置空
+        if (null != RestoreKit.getInstance().bocLottieCommonDialog) {
+            RestoreKit.getInstance().bocLottieCommonDialog = null;
+        }
+        // 结束
+        BocDialogKit.getInstance(appCompatActivity).end();
+        if (null != restoreCallback) {
+            // 结束
+            restoreCallback.end();
+        }
     }
 
     private static final class InstanceHolder {
