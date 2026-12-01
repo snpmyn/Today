@@ -9,6 +9,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.zsp.today.R;
+import com.zsp.today.basic.restore.kit.RestoreDangerousDataBaseTableKit;
 import com.zsp.today.basic.value.RxBusConstant;
 import com.zsp.today.module.dangerous.kit.DangerousActivityKit;
 
@@ -99,10 +100,12 @@ public class DangerousActivity extends BasePoolActivity implements View.OnClickL
      */
     @Override
     protected void startLogic() {
-        // 检查发送短信权限
-        dangerousActivityKit.checkSendSmsPermission(true);
-        // 预显示
-        dangerousActivityKit.preShow(dangerousActivityTietDangerousNotice, dangerousActivityTietEmergencyContactPhoneNumber);
+        RestoreDangerousDataBaseTableKit.getInstance().restoreDangerousDataBaseTable(this, () -> {
+            // 检查发送短信权限
+            dangerousActivityKit.checkSendSmsPermission(true);
+            // 预显示
+            dangerousActivityKit.preShow(dangerousActivityTietDangerousNotice, dangerousActivityTietEmergencyContactPhoneNumber);
+        });
     }
 
     /**
