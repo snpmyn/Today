@@ -53,53 +53,82 @@ import kotlin.math.sin
  * @author 郑少鹏
  * @desc
  */
+// 整体背景渐变色：顶部、底部与循环回顶部的深青色色值，营造罗盘沉稳底色
 private val BgTop = Color(0xFF07161B)
 private val BgBottom = Color(0xFF0A2128)
+
+// 金色系色值：主金用于边框与圆环，亮金用于高亮文字、爻线与指针轴高光，暗金用于扫色渐变两端与阴影
 private val GoldMain = Color(0xFFD6B26E)
 private val GoldLight = Color(0xFFF0D396)
 private val GoldDark = Color(0xFF8C7141)
+
+// 红色指针色：用于正北刻度线、指北针与温度指标图标
 private val RedPointer = Color(0xFFE53935)
+
+// 半透明深色卡片背景与半透明金边边框色
 private val PanelBg = Color(0xCC0D232A)
 private val PanelBorder = Color(0x33D6B26E)
+
+// 主文字与次要说明文字色值
 private val InkPrimary = Color(0xFFF3F6F7)
 private val InkSecondary = Color(0xFF9BB0B7)
+
+// 各指标与传感器状态提示色：绿色表示正常/良好，蓝色表示磁场，琥珀色表示光照或告警提示
 private val GreenOk = Color(0xFF34D399)
 private val BlueMag = Color(0xFF38BDF8)
 private val AmberLight = Color(0xFFFBBF24)
 
+// 六张环境指标卡片对应的矢量图标类型枚举，供 MetricGlyph 根据类型绘制不同图形
 private enum class MetricGlyphType {
     SOUND, MAGNET, SUN, TILT, MOUNTAIN, THERMO
 }
 
+/**
+ * 风水罗盘单屏主界面
+ * 采用固定比例纵向拆分（无滚动）
+ * 依次承载罗盘转盘、当前朝向横幅、2x3 环境数据卡片网格以及底部传感器状态栏
+ *
+ * @param modifier 外部传入的修饰符，用于控制根布局尺寸或额外定位。
+ * @param data 罗盘与环境传感器聚合数据状态
+ */
 @Composable
 fun FengShuiScreen(
     modifier: Modifier = Modifier, data: CompassData = CompassData()
 ) {
+    // [Box] 层叠容器用法：这里是根布局，用来铺满全屏、绘制三段式垂直渐变背景，并设置四周 16dp 内边距。
+    // 常用修饰符：fillMaxSize() 占满父级；background(...) 填色或渐变；padding(...) 留出内边距
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(BgTop, BgBottom, BgTop)))
             .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
+        // [Column] 垂直线性布局用法：子项按从上到下顺序排列
+        // 重点：在 Column 中给子项设置 Modifier.weight(比例) 可按权重分配高度
+        // verticalArrangement = Arrangement.SpaceBetween 会把未分配的剩余空间均分在子项之间
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 罗盘主体区域（约占 48% 高度）
+            // 罗盘主体区域（约占 48% 高度）：
+            // [BoxWithConstraints] 用法：当子项尺寸需要依赖父级实际分配到的 maxWidth / maxHeight 时使用
+            // contentAlignment = Alignment.Center 让内部罗盘在可用空间内居中
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(0.48f),
                 contentAlignment = Alignment.Center
             ) {
+                // min(a, b) 取两者较小值：保证在窄屏或扁屏下表盘边长不会超出宽度或高度限制
+                // Modifier.size(dialSize) 把宽和高同时设为正方形 dialSize
                 val dialSize = min(maxWidth * 0.90f, maxHeight * 0.96f)
                 CompassWheelSection(
                     azimuth = data.azimuth, modifier = Modifier.size(dialSize)
                 )
             }
 
-            // 朝向显示横幅（约占 12% 高度）
+            // 朝向显示横幅（约占 12% 高度）：外层 Box 占 0.12f 高度，内部横幅垂直/水平居中
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -109,7 +138,7 @@ fun FengShuiScreen(
                 DirectionBannerSection(azimuth = data.azimuth)
             }
 
-            // 环境数据 2x3 网格（约占 31% 高度）
+            // 环境数据 2x3 网格（约占 31% 高度）：外层 Box 占 0.31f 高度，内部网格通过 fillMaxSize() 填满该区域
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -121,9 +150,11 @@ fun FengShuiScreen(
                 )
             }
 
+            // [Spacer] 空白占位控件用法：专门用来拉开相邻组件距离。
+            // 这里用 Modifier.height(6.dp) 在指标网格与底部状态条之间增加 6dp 垂直空隙；若做横向间隔则用 Modifier.width(...)。
             Spacer(modifier = Modifier.height(6.dp))
 
-            // 底部传感器状态条（约占 9% 高度）
+            // 底部传感器状态条（约占 9% 高度）：外层 Box 占 0.09f 高度，内部状态条填满该区域
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -138,17 +169,28 @@ fun FengShuiScreen(
     }
 }
 
+/**
+ * 罗盘转盘组件：由外圈装饰环、随方位角旋转的表盘图层（刻度、四正/角度环、八卦爻象与卦名环）
+ * 以及中心固定的双色指针与轴座组成。
+ *
+ * @param azimuth 当前方位角（单位：度，0° 为正北，顺时针递增）
+ * @param modifier 外部修饰符，通常传入计算后的正方形尺寸
+ */
 @Composable
 private fun CompassWheelSection(
     azimuth: Float, modifier: Modifier = Modifier
 ) {
+    // [animateFloatAsState] 状态动画用法：监听 targetValue（-azimuth）的变化，自动按 spring 弹簧参数平滑过渡成当前浮点值。
+    // 传入 -azimuth 是为了让表盘逆时针旋转，从而让盘面上的“北”始终指向真实北向。
     val rotationAngle by animateFloatAsState(
         targetValue = -azimuth, animationSpec = spring(
             dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow
         ), label = "wheel_angle"
     )
+    // [rememberTextMeasurer] 用法：在 Canvas 中调用 drawText 前先测量文字宽高（px），以便把文字中心精确对齐圆环坐标。
     val textMeasurer = rememberTextMeasurer()
 
+    // [remember] 用法：在 Composable 重组时缓存计算或集合结果，避免每次刷新界面都重新创建 Map。
     val cardinalLabels = remember {
         mapOf(
             0 to ("北" to RedPointer),
@@ -157,9 +199,13 @@ private fun CompassWheelSection(
             270 to ("西" to GoldLight)
         )
     }
+    // 30° 间隔的非四正角度数字列表
     val degreeTicks = remember { listOf(30, 60, 120, 150, 210, 240, 300, 330) }
 
+    // 外层 [Box] 用法：把下面三层 [Canvas] 叠放在同一块正方形区域内，后绘制的图层会覆盖在先绘制的图层上方。
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        // 第一层 [Canvas]（静态外圈装饰环）：
+        // Canvas 内部单位是像素（px），dp 需调用 .toPx() 转成 px；size.minDimension / 2f 取短边一半作为半径。
         Canvas(modifier = Modifier.fillMaxSize()) {
             val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
@@ -171,11 +217,14 @@ private fun CompassWheelSection(
             )
         }
 
+        // 第二层 [Canvas]（随方位角旋转的罗盘盘面主体）：
         Canvas(modifier = Modifier.fillMaxSize()) {
+            // [rotate(degrees, pivot)] 用法：将内部所有绘制操作的坐标系绕圆心 pivot 旋转 degrees 度，旋转结束后自动恢复。
             rotate(degrees = rotationAngle) {
                 val radius = size.minDimension / 2f
                 val center = Offset(size.width / 2f, size.height / 2f)
 
+                // Brush.sweepGradient 围绕圆心按角度做环形渐变，配合 Stroke(...) 只描边不填充内部
                 drawCircle(
                     brush = Brush.sweepGradient(
                         listOf(GoldDark, GoldLight, GoldMain, GoldLight, GoldDark)
@@ -184,12 +233,14 @@ private fun CompassWheelSection(
                     center = center,
                     style = Stroke(width = 3.2.dp.toPx())
                 )
+                // 外圈内侧细金线
                 drawCircle(
                     color = GoldMain.copy(alpha = 0.45f),
                     radius = radius * 0.94f,
                     center = center,
                     style = Stroke(width = 1.dp.toPx())
                 )
+                // Brush.radialGradient 从圆心向四周做径向渐变，不传 style 时默认填充实心圆
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(Color(0xFF0C2229), Color(0xFF06151A)),
@@ -202,6 +253,8 @@ private fun CompassWheelSection(
                 val labelRingCenterR = radius * 0.830f
                 // 卦象环向内部扩张（0.755R .. 0.450R），径向中心在 0.6025R
                 val guaRingCenterR = radius * 0.6025f
+
+                // 各同心环边界线（从外到内依次为：文字环外沿 0.905R、文字环内沿/卦象环外沿 0.755R、卦象环内沿 0.450R、中心内圈 0.330R）
                 drawCircle(
                     color = GoldMain.copy(alpha = 0.42f),
                     radius = radius * 0.905f,
@@ -227,11 +280,13 @@ private fun CompassWheelSection(
                     style = Stroke(width = 1.dp.toPx())
                 )
 
+                // 每隔 2° 绘制一根刻度线；三角函数 cos/sin 的 0 rad 在 3 点钟方向，减去 90° 后让 0° 落在 12 点钟正北方向
                 for (deg in 0 until 360 step 2) {
                     val rad = Math.toRadians((deg - 90).toDouble())
                     val cosA = cos(rad).toFloat()
                     val sinA = sin(rad).toFloat()
                     val outerR = radius * 0.936f
+                    // 30° 主刻度最长，10° 中刻度次之，其余 2° 细刻度最短
                     val innerR = when {
                         deg % 30 == 0 -> radius * 0.906f
                         deg % 10 == 0 -> radius * 0.916f
@@ -242,6 +297,7 @@ private fun CompassWheelSection(
                         deg % 10 == 0 -> 1.0.dp.toPx()
                         else -> 0.7.dp.toPx()
                     }
+                    // drawLine 通过 start 和 end 两个 Offset 坐标绘制线段
                     drawLine(
                         color = if (deg == 0) RedPointer else GoldLight.copy(alpha = 0.78f),
                         start = Offset(center.x + cosA * innerR, center.y + sinA * innerR),
@@ -251,6 +307,7 @@ private fun CompassWheelSection(
                     )
                 }
 
+                // 绘制四正方位字（北、东、南、西）：先绕圆心旋转到对应角度，再将测量后的文字中心对齐 labelRingCenterR
                 cardinalLabels.forEach { (deg, pair) ->
                     val (charText, charColor) = pair
                     rotate(degrees = deg.toFloat(), pivot = center) {
@@ -259,6 +316,7 @@ private fun CompassWheelSection(
                                 color = charColor, fontSize = 13.sp, fontWeight = FontWeight.Bold
                             )
                         )
+                        // drawText 接收的是左上角 topLeft 坐标，因此需减去宽高的一半实现居中
                         drawText(
                             textLayoutResult = measured, topLeft = Offset(
                                 center.x - measured.size.width / 2f,
@@ -268,6 +326,7 @@ private fun CompassWheelSection(
                     }
                 }
 
+                // 绘制 30° 间隔角度数字，与四正字位于同一环带径向中心 labelRingCenterR
                 degreeTicks.forEach { deg ->
                     rotate(degrees = deg.toFloat(), pivot = center) {
                         val measured = textMeasurer.measure(
@@ -286,9 +345,11 @@ private fun CompassWheelSection(
                     }
                 }
 
+                // 遍历八个八卦扇区：每个扇区占 45°（中心角前后各 22.5° 为扇区边界）
                 BaguaSectors.forEach { sector ->
                     val boundaryDeg = sector.centerAngle - 22.5f
                     val boundaryRad = Math.toRadians((boundaryDeg - 90).toDouble())
+                    // 绘制当前扇区逆时针侧的径向分隔线（横跨卦象环 0.450R .. 0.755R）
                     drawLine(
                         color = GoldMain.copy(alpha = 0.62f), start = Offset(
                             center.x + cos(boundaryRad).toFloat() * radius * 0.450f,
@@ -299,13 +360,14 @@ private fun CompassWheelSection(
                         ), strokeWidth = 1.dp.toPx()
                     )
 
+                    // 旋转坐标系使当前八卦扇区正对上方（12 点钟方向），便于按竖直方向排布“三爻 + 间距 + 卦名”
                     rotate(degrees = sector.centerAngle, pivot = center) {
                         val yaoWidth = 24.dp.toPx()
                         val yaoGap = 5.6.dp.toPx()
                         val strokeH = 2.4.dp.toPx()
-                        // 三爻视觉总高度：第一爻上边缘到第三爻下边缘
+                        // 三爻视觉总高度：首爻上边缘到末爻下边缘（两段中心距 + 线宽）
                         val yaoVisualHeight = 2 * yaoGap + strokeH
-                        // 卦象与卦名之间的视觉间距
+                        // 三爻与下方卦名之间的视觉间距
                         val groupGap = 4.dp.toPx()
 
                         val guaMeasured = textMeasurer.measure(
@@ -315,17 +377,17 @@ private fun CompassWheelSection(
                                 fontWeight = FontWeight.Bold
                             )
                         )
-                        // 补偿字体行高上下留白，使中文字形视觉中心与整体对齐
+                        // 扣除字体行高自带上下留白，使汉字视觉高度与整体居中计算更贴合
                         val textVisualHeight = guaMeasured.size.height.toFloat() * 0.82f
                         val textTopOffset =
                             (guaMeasured.size.height.toFloat() - textVisualHeight) * 0.45f
 
-                        // 整体视觉高度与整体视觉中心（严格对齐 guaRingCenterR）
+                        // 将“三爻 + 间距 + 卦名”视为一个整体，使整体几何中心严格对齐 guaRingCenterR
                         val totalVisualHeight = yaoVisualHeight + groupGap + textVisualHeight
                         val targetCenterY = center.y - guaRingCenterR
                         val visualTopY = targetCenterY - totalVisualHeight / 2f
 
-                        // 第一爻中心线位置
+                        // 逐爻绘制：isYang == 1 为完整阳爻横线；否则拆分为左右两段并留出 22% 宽度的断开间隙绘制阴爻
                         val firstYaoCenterY = visualTopY + strokeH / 2f
                         sector.linesFromBottom.forEachIndexed { idx, isYang ->
                             val y = firstYaoCenterY + idx * yaoGap
@@ -356,7 +418,7 @@ private fun CompassWheelSection(
                             }
                         }
 
-                        // 卦名紧跟在三爻视觉底边下方 groupGap 处
+                        // 在三爻视觉底边下方空出 groupGap 后绘制卦名，并水平居中
                         val guaVisualTopY = visualTopY + yaoVisualHeight + groupGap
                         drawText(
                             textLayoutResult = guaMeasured, topLeft = Offset(
@@ -369,11 +431,14 @@ private fun CompassWheelSection(
             }
         }
 
+        // 第三层 [Canvas]（中心固定双色指针与轴心）：不随盘面旋转，始终位于屏幕正中基准线
         Canvas(modifier = Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val needleLen = size.minDimension * 0.26f
             val halfW = 7.dp.toPx()
 
+            // [Path] 用法：通过 moveTo 移动到起点、lineTo 连线、close 闭合路径，再调用 drawPath 填充自定义多边形。
+            // 上半段指北针由右深红面与左浅红高光面拼成立体菱形尖针
             val northNeedle = Path().apply {
                 moveTo(center.x, center.y - needleLen)
                 lineTo(center.x + halfW, center.y)
@@ -390,6 +455,7 @@ private fun CompassWheelSection(
             }
             drawPath(northNeedleHighlight, color = Color(0xFFFF6B6B))
 
+            // 下半段指南针：右侧银灰面与左侧纯白高光面
             val southNeedle = Path().apply {
                 moveTo(center.x, center.y + needleLen)
                 lineTo(center.x + halfW, center.y)
@@ -406,6 +472,7 @@ private fun CompassWheelSection(
             }
             drawPath(southNeedleHighlight, color = Color(0xFFFFFFFF))
 
+            // 中心轴座投影、金属渐变圆盘、外圈描边与深色中心点
             drawCircle(
                 color = Color.Black.copy(alpha = 0.45f),
                 radius = 13.dp.toPx(),
@@ -431,16 +498,27 @@ private fun CompassWheelSection(
     }
 }
 
+/**
+ * 朝向显示横幅组件：左右两侧配装饰箭头，中间胶囊卡片显示主方位信息与副标题说明。
+ *
+ * @param azimuth 当前方位角（度）
+ */
 @Composable
 private fun DirectionBannerSection(azimuth: Float) {
+    // 根据方位角解析主文案（通常为“方位 角度”，如“正北 0°”）与副说明文案
     val (mainText, subText) = remember(azimuth) { calculateDirectionInfo(azimuth) }
     val parts = mainText.split(" ")
 
+    // [Row] 水平线性布局用法：子项按从左到右排列；
+    // fillMaxWidth(0.88f) 让横幅宽度占父级宽度的 88%，留出左右两侧边距；
+    // verticalAlignment = Alignment.CenterVertically 让子项在水平条内垂直居中。
     Row(
         modifier = Modifier.fillMaxWidth(0.88f),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
+        // [Text] 文本控件用法：color 设文字颜色，fontSize 设字号（sp），fontWeight 设字重；
+        // Modifier.padding(end = 6.dp) 在文字右侧留出 6dp 间距。
         Text(
             text = "‹",
             color = GoldMain.copy(alpha = 0.75f),
@@ -449,6 +527,9 @@ private fun DirectionBannerSection(azimuth: Float) {
             modifier = Modifier.padding(end = 6.dp)
         )
 
+        // 中间圆角胶囊面板：
+        // 修饰符链有先后顺序：先 clip(RoundedCornerShape(28.dp)) 裁切出 28dp 圆角，
+        // 再 background(...) 与 border(...) 才会沿圆角生效，最后 padding(...) 控制内部文字离边框的距离。
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -463,12 +544,14 @@ private fun DirectionBannerSection(azimuth: Float) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.Bottom) {
+                    // 方位名称主标题
                     Text(
                         text = parts.firstOrNull().orEmpty(),
                         color = Color.White,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.SemiBold
                     )
+                    // 方位角度高亮显示（若存在第二段文本）
                     if (parts.size > 1) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -479,10 +562,12 @@ private fun DirectionBannerSection(azimuth: Float) {
                         )
                     }
                 }
+                // 副标题说明（如卦位或方位提示）
                 Text(text = subText, color = InkSecondary, fontSize = 11.sp)
             }
         }
 
+        // 右侧装饰箭头
         Text(
             text = "›",
             color = GoldMain.copy(alpha = 0.75f),
@@ -493,10 +578,18 @@ private fun DirectionBannerSection(azimuth: Float) {
     }
 }
 
+/**
+ * 2x3 环境数据网格：第一行展示声音、磁场、光照（带 8 段比例条）；
+ * 第二行展示设备倾斜、海拔高度、设备温度。
+ *
+ * @param data 包含各项环境与传感器读数的状态对象
+ * @param modifier 外部修饰符
+ */
 @Composable
 private fun MetricsGridSection(
     data: CompassData, modifier: Modifier = Modifier
 ) {
+    // 各指标阈值分级状态文本计算
     val soundLabel = when {
         data.soundDb < 50f -> "安静"
         data.soundDb < 70f -> "适中"
@@ -515,9 +608,12 @@ private fun MetricsGridSection(
     }
     val tempLabel = if (data.temperatureC < 38f) "正常" else "偏热"
 
+    // 外层 [Column] 垂直排列两行，每行给 Modifier.weight(1f) 让上下两行平分网格高度；
+    // Arrangement.spacedBy(8.dp) 让上下两行之间固定留出 8dp 间距。
     Column(
         modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // 第一行 [Row]：三张卡片各占 Modifier.weight(1f) 平分一行宽度，spacedBy(8.dp) 控制卡片间水平间距
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -571,6 +667,7 @@ private fun MetricsGridSection(
             )
         }
 
+        // 第二行 [Row]：设备倾斜、海拔高度、设备温度
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -626,6 +723,14 @@ private fun MetricsGridSection(
     }
 }
 
+/**
+ * 指标图标绘制组件：使用 [Canvas] 矢量绘制声音、磁铁、太阳、水平仪、山峰、温度计六种图标。
+ * 不依赖外部 PNG/SVG 图片资源，放大缩小不模糊，且可随 tint 颜色参数复用。
+ *
+ * @param type 图标类型枚举
+ * @param tint 图标主色调
+ * @param modifier 图标尺寸与布局修饰符
+ */
 @Composable
 private fun MetricGlyph(
     type: MetricGlyphType, tint: Color, modifier: Modifier = Modifier
@@ -637,6 +742,7 @@ private fun MetricGlyph(
 
         when (type) {
             MetricGlyphType.SOUND -> {
+                // drawRect 绘制矩形底座；Path + drawPath 绘制锥形喇叭；drawArc 绘制圆弧声波
                 drawRect(
                     color = tint,
                     topLeft = Offset(w * 0.15f, h * 0.38f),
@@ -662,6 +768,7 @@ private fun MetricGlyph(
             }
 
             MetricGlyphType.MAGNET -> {
+                // U 形磁铁底部半圆弧（startAngle = 0f, sweepAngle = 180f）与左右两侧磁极臂线段
                 drawArc(
                     color = tint,
                     startAngle = 0f,
@@ -686,6 +793,7 @@ private fun MetricGlyph(
             }
 
             MetricGlyphType.SUN -> {
+                // 太阳中心圆环与循环 rotate 旋转绘制的 8 条等距光芒线段
                 val c = Offset(w * 0.5f, h * 0.5f)
                 drawCircle(
                     color = tint, radius = w * 0.22f, center = c, style = Stroke(width = stroke)
@@ -704,6 +812,7 @@ private fun MetricGlyph(
             }
 
             MetricGlyphType.TILT -> {
+                // 倾斜/水平气泡图标：外圆框与中心实心圆点
                 val c = Offset(w * 0.5f, h * 0.5f)
                 drawCircle(
                     color = tint, radius = w * 0.36f, center = c, style = Stroke(width = stroke)
@@ -712,6 +821,7 @@ private fun MetricGlyph(
             }
 
             MetricGlyphType.MOUNTAIN -> {
+                // 双峰山峦折线路径
                 val peak = Path().apply {
                     moveTo(w * 0.10f, h * 0.80f)
                     lineTo(w * 0.42f, h * 0.26f)
@@ -724,6 +834,7 @@ private fun MetricGlyph(
             }
 
             MetricGlyphType.THERMO -> {
+                // drawRoundRect 绘制带圆角的温度计管身，再在底部 drawCircle 绘制液泡
                 drawRoundRect(
                     color = tint,
                     topLeft = Offset(w * 0.38f, h * 0.15f),
@@ -739,6 +850,21 @@ private fun MetricGlyph(
     }
 }
 
+/**
+ * 单个指标卡片组件：上下分布图标标题、主数值与单位、可选 8 段进度条以及右下状态标签。
+ *
+ * @param glyphType 指标图标类型
+ * @param iconColor 图标颜色
+ * @param label 指标名称
+ * @param value 格式化后的主数值文本
+ * @param unit 单位文本
+ * @param status 状态提示文本
+ * @param statusColor 状态文本颜色
+ * @param ratio 0..1 归一化比例，用于计算进度条点亮段数
+ * @param barColor 进度条点亮段颜色
+ * @param hasBar 是否显示底部 8 段横向分段条
+ * @param modifier 卡片布局修饰符
+ */
 @Composable
 private fun MetricTile(
     glyphType: MetricGlyphType,
@@ -753,9 +879,12 @@ private fun MetricTile(
     hasBar: Boolean,
     modifier: Modifier = Modifier
 ) {
+    // 将 0..1 比例换算为 8 段分段条中应点亮的段数；coerceIn(1, totalBars) 保证至少点亮 1 段且不超过总段数
     val totalBars = 8
     val litBars = (ratio * totalBars).roundToInt().coerceIn(1, totalBars)
 
+    // 卡片外层 [Column] 垂直排列四部分信息，Arrangement.SpaceBetween 让内容在卡片内上下拉开层次；
+    // clip + background + border 组合出 14dp 圆角的半透明金边卡片外观
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
@@ -764,6 +893,7 @@ private fun MetricTile(
             .padding(horizontal = 9.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
+        // 顶部 [Row]：15dp 矢量图标 + 4dp 间距 + 指标名称；maxLines = 1 防止窄卡片下文字折行挤压其他元素
         Row(verticalAlignment = Alignment.CenterVertically) {
             MetricGlyph(
                 type = glyphType, tint = iconColor, modifier = Modifier.size(15.dp)
@@ -772,12 +902,15 @@ private fun MetricTile(
             Text(text = label, color = InkSecondary, fontSize = 11.sp, maxLines = 1)
         }
 
+        // 中部 [Row]：20sp 加粗主数值 + 3dp 间距 + 11sp 单位文本
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(text = value, color = InkPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(3.dp))
             Text(text = unit, color = InkSecondary, fontSize = 11.sp)
         }
 
+        // 可选分段进度条：repeat(8) 生成 8 个等宽小方块（每个用 Box + weight(1f) 均分一行宽度），
+        // index < litBars 时显示高亮 barColor，否则显示 10% 透明白色底槽
         if (hasBar) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -795,6 +928,7 @@ private fun MetricTile(
             }
         }
 
+        // 底部右对齐状态文案：fillMaxWidth() 占满一行后配合 TextAlign.End 让文字靠右对齐
         Text(
             text = status,
             color = statusColor,
@@ -805,10 +939,17 @@ private fun MetricTile(
     }
 }
 
+/**
+ * 底部传感器状态条组件：显示传感器正常/异常状态徽章、提示文案及数据免责说明。
+ *
+ * @param healthy 传感器状态是否正常
+ * @param modifier 外部修饰符
+ */
 @Composable
 private fun StatusFooterSection(
     healthy: Boolean, modifier: Modifier = Modifier
 ) {
+    // 外层 [Row] 水平排列左侧圆形徽章与右侧两行文字，verticalAlignment = Alignment.CenterVertically 保持垂直居中
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
@@ -817,6 +958,7 @@ private fun StatusFooterSection(
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // 左侧圆形状态徽章：[Box] 设 size(22.dp) 并用 clip(CircleShape) 裁成正圆，contentAlignment = Alignment.Center 让“✓”或“!”居中
         Box(
             modifier = Modifier
                 .size(22.dp)
@@ -832,6 +974,7 @@ private fun StatusFooterSection(
             )
         }
         Spacer(modifier = Modifier.width(10.dp))
+        // 右侧 [Column] 垂直堆叠传感器运行状态主提示与免责说明
         Column {
             Text(
                 text = if (healthy) "传感器运行正常" else "传感器信号较弱，请远离磁干扰源",

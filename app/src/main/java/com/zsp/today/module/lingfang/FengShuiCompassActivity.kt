@@ -3,6 +3,7 @@ package com.zsp.today.module.lingfang
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -10,7 +11,10 @@ import android.hardware.SensorManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Build
 import android.os.Bundle
+import android.view.Surface
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,6 +35,7 @@ import com.zsp.today.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.log10
 import kotlin.math.round
@@ -40,34 +45,61 @@ import kotlin.math.sqrt
 /**
  * @decs:
  * @author: 郑少鹏
- * @date: 2026/12/3 21:29
+ * @date: 2026/12/3 22:40
  * @version: v 1.0
  */
 class FengShuiCompassActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 开启边缘到边缘（Edge-to-Edge）显示，使内容可延伸到状态栏与导航栏区域
         enableEdgeToEdge()
+        // 绑定 XML 布局文件，布局中包含用于承载 Compose 界面的 ComposeView（R.id.compose_view）
         setContentView(R.layout.activity_feng_shui_compass)
+        // 监听根视图（R.id.main）的系统栏 Insets 变化，并为视图设置系统栏内边距，防止内容被状态栏或导航栏遮挡
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
+            // 获取状态栏与导航栏对应的系统栏 Insets 尺寸
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            // 将系统栏上下左右边距应用为视图的 padding
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            // 返回处理后的 insets
             insets
         }
 
+        // 查找 XML 布局中的 ComposeView 实例
         val composeView = findViewById<ComposeView>(R.id.compose_view)
+        // 在 ComposeView 中设置并挂载 Compose UI 内容
         composeView.setContent {
+            // 订阅并获取实时变化的罗盘与环境传感器数据快照
             val compassData = rememberLiveCompassData()
+            // 渲染风水罗盘主界面，传入实时数据与点击设置/返回按钮时的回调（当前关闭 Activity）
             FengShuiScreen(
-                data = compassData, onSettingsClick = { finish() })
+                data = compassData
+            )
         }
 
     }
 }
 
+/**
+ * 兼容 Android 11（API 30）以下版本获取窗口旋转角度的辅助函数，将过期 API 封装在独立声明中避免行内注解警告。
+ */
+@Suppress("DEPRECATION")
+private fun Context.legacyDisplayRotation(): Int {
+    return (getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.defaultDisplay?.rotation
+        ?: Surface.ROTATION_0
+}
+
+/**
+ * 在 Compose 组合树中采集并维护实时罗盘姿态与环境传感器数据的状态函数。
+ * 返回的 [CompassData] 发生变更时，所有读取该状态的 Composable 会自动重组刷新。
+ */
 @Composable
 private fun rememberLiveCompassData(): CompassData {
+    // 获取当前 Compose 组合环境对应的 Android Context
     val context = LocalContext.current
+    // 保存罗盘与环境传感器数据状态，初始值为 CompassData 默认值；通过 copy(...) 更新会触发重组
     var data by remember { mutableStateOf(CompassData()) }
+    // 保存麦克风录音权限状态，初始根据当前 Context 检查 RECORD_AUDIO 是否已授权
     var hasAudioPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -76,52 +108,133 @@ private fun rememberLiveCompassData(): CompassData {
         )
     }
 
+    // 注册运行时权限请求启动器，当用户处理授权弹窗后更新 hasAudioPermission 状态
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasAudioPermission = granted
     }
 
+    // 首次进入组合（key 为 Unit）时，若尚未获得录音权限则自动发起权限申请
     LaunchedEffect(Unit) {
         if (!hasAudioPermission) {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
+    // 管理 Android 硬件传感器的注册与注销生命周期：随 context 变化重建，离开组合或销毁时执行 onDispose 反注册
     DisposableEffect(context) {
+        // 获取系统传感器服务
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        // 旋转矢量传感器（用于计算方位角与设备倾斜角）
         val rotationVector = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        // 磁场传感器（用于计算周围磁场强度，单位 μT）
         val magneticSensor = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        // 光线传感器（用于获取环境光照度，单位 lx）
         val lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)
+        // 气压传感器（用于根据大气压推算参考海拔高度，单位 m）
         val pressureSensor = sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE)
+        // 环境温度传感器（用于获取环境/设备温度，单位 ℃）
         val tempSensor = sensorManager.getDefaultSensor(Sensor.TYPE_AMBIENT_TEMPERATURE)
 
-        val rotMatrix = FloatArray(9)
+        // 原始 3x3 旋转矩阵缓冲区，供 SensorManager.getRotationMatrixFromVector 写入
+        val rawRotMatrix = FloatArray(9)
+        // 经屏幕方向重映射后的 3x3 旋转矩阵缓冲区，供 SensorManager.getOrientation 读取
+        val remappedRotMatrix = FloatArray(9)
+        // 姿态欧拉角缓冲区：[0]=方位角(azimuth)，[1]=俯仰角(pitch)，[2]=横滚角(roll)，单位均为弧度
         val orientation = FloatArray(3)
+        // 缓存最近一次三轴磁场传感器原始读数（μT），用于判断是否已收到磁场数据
+        var latestMagField = FloatArray(3)
+        // 标记方位角平滑滤波器是否已完成首次初始化
+        var hasFilteredAzimuth = false
+        // 平滑后的方位角（0..360°），用于减轻传感器抖动
+        var smoothedAzimuth = 0f
+        // 记录上一次更新方位角/倾斜角的时间戳（毫秒），用于节流 UI 更新频率
         var lastUpdateMs = 0L
+        // 标记当前设备是否至少注册成功了一个目标传感器
         var anyAvailable = false
 
+        // 获取当前窗口/屏幕旋转角度常量（Surface.ROTATION_0 / 90 / 180 / 270）
+        fun currentDisplayRotation(): Int {
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                context.display.rotation
+            } else {
+                context.legacyDisplayRotation()
+            }
+        }
+
+        // 将任意角度归一化到 [0f, 360f) 区间
+        fun normalizeDeg(deg: Float): Float = ((deg % 360f) + 360f) % 360f
+
+        // 沿着最短圆弧路径对角度做指数平滑滤波，避免跨越 0°/360° 边界时发生跳变
+        fun smoothAngle(prev: Float, target: Float, alpha: Float): Float {
+            var diff = target - prev
+            if (diff > 180f) diff -= 360f
+            if (diff < -180f) diff += 360f
+            return normalizeDeg(prev + diff * alpha)
+        }
+
+        // 创建传感器事件监听器
         val listener = object : SensorEventListener {
+            // 当传感器数据发生变化时回调
             override fun onSensorChanged(event: SensorEvent) {
+                // 当前系统时间（毫秒）
                 val now = System.currentTimeMillis()
+                // 根据传感器类型分发处理原始数据
                 when (event.sensor.type) {
                     Sensor.TYPE_ROTATION_VECTOR -> {
-                        SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
-                        SensorManager.getOrientation(rotMatrix, orientation)
-                        val deg =
-                            ((Math.toDegrees(orientation[0].toDouble()) + 360.0) % 360.0).toFloat()
+                        // 将旋转矢量转换为原始 3x3 旋转矩阵
+                        SensorManager.getRotationMatrixFromVector(rawRotMatrix, event.values)
+                        // 根据当前屏幕旋转方向重映射旋转矩阵坐标轴，保证方位角与屏幕朝向一致
+                        val (axisX, axisY) = when (currentDisplayRotation()) {
+                            Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
+                            Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
+                            Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
+                            else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+                        }
+                        SensorManager.remapCoordinateSystem(
+                            rawRotMatrix, axisX, axisY, remappedRotMatrix
+                        )
+                        // 从重映射后的旋转矩阵计算设备的方位角、俯仰角和横滚角（弧度）
+                        SensorManager.getOrientation(remappedRotMatrix, orientation)
+                        // 将弧度方位角转换为归一化后的 0..360° 角度值（正北为 0°/360°）
+                        var deg = normalizeDeg(Math.toDegrees(orientation[0].toDouble()).toFloat())
+                        // 若已接收到磁场传感器读数，结合 GeomagneticField 计算磁偏角并补偿到当前方位角
+                        if (latestMagField[0] != 0f || latestMagField[1] != 0f || latestMagField[2] != 0f) {
+                            val geoField = GeomagneticField(
+                                0f, 0f, data.altitudeMeters.toFloat(), now
+                            )
+                            deg = normalizeDeg(deg + geoField.declination)
+                        }
+                        // 对方位角执行自适应平滑滤波：转动幅度大时响应更快（alpha=0.45），微动时更稳（alpha=0.22）
+                        if (!hasFilteredAzimuth) {
+                            smoothedAzimuth = deg
+                            hasFilteredAzimuth = true
+                        } else {
+                            val delta = abs(((deg - smoothedAzimuth + 540f) % 360f) - 180f)
+                            val alpha = if (delta > 25f) 0.45f else 0.22f
+                            smoothedAzimuth = smoothAngle(smoothedAzimuth, deg, alpha)
+                        }
+                        // 俯仰角转换为角度
                         val pitch = Math.toDegrees(orientation[1].toDouble()).toFloat()
+                        // 横滚角转换为角度
                         val roll = Math.toDegrees(orientation[2].toDouble()).toFloat()
+                        // 综合俯仰角与横滚角计算设备倾斜角，并限制在 0°..90° 范围内
                         val tilt = hypot(pitch, roll).coerceIn(0f, 90f)
-                        if (now - lastUpdateMs >= 40L) {
+                        // 节流控制：距离上次更新至少间隔 32ms 才更新状态，兼顾跟手度与重组开销
+                        if (now - lastUpdateMs >= 32L) {
                             lastUpdateMs = now
+                            // 拷贝当前数据并更新平滑后的方位角与保留一位小数的倾斜角
                             data = data.copy(
-                                azimuth = deg, tiltAngle = round(tilt * 10f) / 10f
+                                azimuth = smoothedAzimuth, tiltAngle = round(tilt * 10f) / 10f
                             )
                         }
                     }
 
                     Sensor.TYPE_MAGNETIC_FIELD -> {
+                        // 保存最新三轴磁场向量副本
+                        latestMagField = event.values.clone()
+                        // 计算三轴磁场分量（x, y, z）的模长（合磁场强度，单位 μT）并保留一位小数
                         val mag = sqrt(
                             event.values[0] * event.values[0] + event.values[1] * event.values[1] + event.values[2] * event.values[2]
                         )
@@ -129,10 +242,12 @@ private fun rememberLiveCompassData(): CompassData {
                     }
 
                     Sensor.TYPE_LIGHT -> {
+                        // 读取环境光照度（lx）并保留一位小数
                         data = data.copy(lightLux = round(event.values[0] * 10f) / 10f)
                     }
 
                     Sensor.TYPE_PRESSURE -> {
+                        // 根据标准大气压与当前气压值计算海拔高度（m），四舍五入取整且不小于 0
                         val alt = SensorManager.getAltitude(
                             SensorManager.PRESSURE_STANDARD_ATMOSPHERE, event.values[0]
                         )
@@ -140,40 +255,53 @@ private fun rememberLiveCompassData(): CompassData {
                     }
 
                     Sensor.TYPE_AMBIENT_TEMPERATURE -> {
+                        // 读取环境温度（℃）并保留一位小数
                         data = data.copy(temperatureC = round(event.values[0] * 10f) / 10f)
                     }
                 }
             }
 
+            // 当传感器精度状态发生变化时回调
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+                // 只要精度不是 SENSOR_STATUS_UNRELIABLE，即视为传感器状态正常
                 data = data.copy(sensorHealthy = accuracy != SensorManager.SENSOR_STATUS_UNRELIABLE)
             }
         }
 
+        // 过滤掉当前设备不支持的 null 传感器，逐一注册监听（采样延迟使用 SENSOR_DELAY_GAME 提升指向跟手度）
         listOfNotNull(
             rotationVector, magneticSensor, lightSensor, pressureSensor, tempSensor
         ).forEach { sensor ->
             anyAvailable = true
-            sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+            sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
         }
+        // 若上述传感器均不可用，则将 sensorHealthy 置为 false
         if (!anyAvailable) {
             data = data.copy(sensorHealthy = false)
         }
 
+        // 副作用清理回调：组件销毁或 context 变更时注销所有传感器监听，防止内存泄漏与后台耗电
         onDispose {
             sensorManager.unregisterListener(listener)
         }
     }
 
+    // 监听 hasAudioPermission 变化：一旦获得录音权限，启动协程采集麦克风音频并计算环境分贝（dB）
     LaunchedEffect(hasAudioPermission) {
+        // 未授权时不启动采集
         if (!hasAudioPermission) return@LaunchedEffect
+        // 切换到 IO 调度器执行阻塞式的音频读取与均方根（RMS）计算
         withContext(Dispatchers.IO) {
+            // 采样率 16000Hz
             val sampleRate = 16000
+            // 计算满足硬件要求的最小音频缓冲区字节数（单声道、16位 PCM）
             val minBuf = AudioRecord.getMinBufferSize(
                 sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
             )
+            // 若返回的缓冲区大小无效（<= 0），直接结束协程
             if (minBuf <= 0) return@withContext
 
+            // 初始化 AudioRecord 实例；若因权限等原因抛出 SecurityException 则安全退出
             val recorder = try {
                 AudioRecord(
                     MediaRecorder.AudioSource.MIC,
@@ -186,35 +314,47 @@ private fun rememberLiveCompassData(): CompassData {
                 return@withContext
             }
 
+            // 检查 AudioRecord 是否初始化成功，未成功则释放资源并退出
             if (recorder.state != AudioRecord.STATE_INITIALIZED) {
                 recorder.release()
                 return@withContext
             }
 
+            // 声明 PCM 采样数据缓冲区
             val buf = ShortArray(minBuf)
             try {
+                // 开始麦克风录音采集
                 recorder.startRecording()
+                // 在协程处于活跃状态（LaunchedEffect 未被取消）时持续循环读取音频帧
                 while (isActive) {
+                    // 从录音器读取采样数据，返回实际读取的样本数
                     val read = recorder.read(buf, 0, buf.size)
                     if (read > 0) {
+                        // 计算采样平方和
                         var sumSq = 0.0
                         for (i in 0 until read) {
                             sumSq += buf[i].toDouble() * buf[i].toDouble()
                         }
+                        // 计算均方根（RMS），最小兜底为 1.0 避免 log10(0)
                         val rms = sqrt(sumSq / read).coerceAtLeast(1.0)
+                        // 基于 16 位有符号整型最大值 32768 计算相对分贝并做偏移映射，随后裁剪到 20..110 dB 区间
                         val db = (20.0 * log10(rms / 32768.0) + 90.0).coerceIn(20.0, 110.0)
+                        // 保留一位小数
                         val roundedDb = (round(db * 10.0) / 10.0).toFloat()
+                        // 切回主线程更新 Compose 状态，驱动 UI 刷新声音分贝显示
                         withContext(Dispatchers.Main) {
                             data = data.copy(soundDb = roundedDb)
                         }
                     }
                 }
             } finally {
+                // 无论正常结束还是协程取消/异常退出，都安全停止并释放 AudioRecord 硬件资源
                 runCatching { recorder.stop() }
                 recorder.release()
             }
         }
     }
 
+    // 返回最新的罗盘与环境传感器数据快照
     return data
 }
