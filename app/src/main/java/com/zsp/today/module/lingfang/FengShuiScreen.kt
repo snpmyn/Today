@@ -563,7 +563,13 @@ private fun DirectionBannerSection(azimuth: Float) {
                     }
                 }
                 // 副标题说明（如卦位或方位提示）
-                Text(text = subText, color = InkSecondary, fontSize = 11.sp)
+                Text(
+                    text = subText,
+                    color = InkSecondary,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
@@ -982,6 +988,7 @@ private fun StatusFooterSection(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium
             )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "以上数据仅供参考，不构成专业建议。", color = InkSecondary, fontSize = 10.sp
             )
