@@ -6,9 +6,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,16 +18,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,9 +36,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -71,166 +71,70 @@ private enum class MetricGlyphType {
     SOUND, MAGNET, SUN, TILT, MOUNTAIN, THERMO
 }
 
-private enum class NavGlyphType {
-    COMPASS, CHART, TOOLS, BOOK
-}
-
 @Composable
 fun FengShuiScreen(
-    modifier: Modifier = Modifier,
-    data: CompassData = CompassData(),
-    onSettingsClick: () -> Unit = {}
+    modifier: Modifier = Modifier, data: CompassData = CompassData()
 ) {
-    var currentTab by remember { mutableIntStateOf(0) }
-
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(BgTop, BgBottom, BgTop)))
+            .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = 70.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
-            HeaderSection(onSettingsClick = onSettingsClick)
-
-            Spacer(modifier = Modifier.height(10.dp))
-            CompassWheelSection(
-                azimuth = data.azimuth, modifier = Modifier.size(310.dp)
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-            DirectionBannerSection(azimuth = data.azimuth)
-
-            Spacer(modifier = Modifier.height(14.dp))
-            MetricsGridSection(data = data)
-
-            Spacer(modifier = Modifier.height(12.dp))
-            StatusFooterSection(healthy = data.sensorHealthy)
-
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-
-        BottomTabBar(
-            selectedTab = currentTab,
-            onTabSelected = { currentTab = it },
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
-    }
-}
-
-@Composable
-private fun HeaderSection(onSettingsClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TaijiIcon(modifier = Modifier.size(44.dp))
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = "风水罗盘",
-                    color = GoldLight,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp
+            // 罗盘主体区域（约占 48% 高度）
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.48f),
+                contentAlignment = Alignment.Center
+            ) {
+                val dialSize = min(maxWidth * 0.90f, maxHeight * 0.96f)
+                CompassWheelSection(
+                    azimuth = data.azimuth, modifier = Modifier.size(dialSize)
                 )
-                Text(
-                    text = "环境检测 · 方位参考",
-                    color = InkSecondary,
-                    fontSize = 12.sp,
-                    letterSpacing = 1.sp
+            }
+
+            // 朝向显示横幅（约占 12% 高度）
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.12f),
+                contentAlignment = Alignment.Center
+            ) {
+                DirectionBannerSection(azimuth = data.azimuth)
+            }
+
+            // 环境数据 2x3 网格（约占 31% 高度）
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.31f),
+                contentAlignment = Alignment.Center
+            ) {
+                MetricsGridSection(
+                    data = data, modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // 底部传感器状态条（约占 9% 高度）
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.09f),
+                contentAlignment = Alignment.Center
+            ) {
+                StatusFooterSection(
+                    healthy = data.sensorHealthy, modifier = Modifier.fillMaxSize()
                 )
             }
         }
-
-        // 设置按钮（用 Canvas 绘制齿轮，避免依赖 material-icons-extended）
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .clickable { onSettingsClick() },
-            contentAlignment = Alignment.Center
-        ) {
-            GearGlyph(tint = GoldMain, modifier = Modifier.size(24.dp))
-        }
-    }
-}
-
-@Composable
-private fun GearGlyph(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val c = Offset(size.width / 2f, size.height / 2f)
-        val outerR = size.minDimension * 0.42f
-        val innerR = size.minDimension * 0.28f
-        val holeR = size.minDimension * 0.13f
-
-        for (i in 0 until 8) {
-            rotate(degrees = i * 45f, pivot = c) {
-                drawRoundRect(
-                    color = tint,
-                    topLeft = Offset(
-                        c.x - size.minDimension * 0.08f, c.y - outerR - size.minDimension * 0.05f
-                    ),
-                    size = Size(size.minDimension * 0.16f, size.minDimension * 0.18f),
-                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-                )
-            }
-        }
-        drawCircle(color = tint, radius = innerR, center = c, style = Stroke(width = 2.2.dp.toPx()))
-        drawCircle(color = BgTop, radius = holeR, center = c)
-        drawCircle(color = tint, radius = holeR, center = c, style = Stroke(width = 1.6.dp.toPx()))
-    }
-}
-
-@Composable
-private fun TaijiIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val radius = size.minDimension / 2f
-        val center = Offset(size.width / 2f, size.height / 2f)
-
-        drawCircle(
-            color = GoldMain, radius = radius, center = center, style = Stroke(width = 2.dp.toPx())
-        )
-
-        val r = radius * 0.86f
-        drawArc(
-            color = GoldLight,
-            startAngle = -90f,
-            sweepAngle = 180f,
-            useCenter = true,
-            topLeft = Offset(center.x - r, center.y - r),
-            size = Size(r * 2f, r * 2f)
-        )
-        drawArc(
-            color = Color(0xFF0A1B20),
-            startAngle = 90f,
-            sweepAngle = 180f,
-            useCenter = true,
-            topLeft = Offset(center.x - r, center.y - r),
-            size = Size(r * 2f, r * 2f)
-        )
-
-        val halfR = r / 2f
-        drawCircle(
-            color = Color(0xFF0A1B20), radius = halfR, center = Offset(center.x, center.y - halfR)
-        )
-        drawCircle(color = GoldLight, radius = halfR, center = Offset(center.x, center.y + halfR))
-        drawCircle(
-            color = GoldLight, radius = halfR * 0.28f, center = Offset(center.x, center.y - halfR)
-        )
-        drawCircle(
-            color = Color(0xFF0A1B20),
-            radius = halfR * 0.28f,
-            center = Offset(center.x, center.y + halfR)
-        )
     }
 }
 
@@ -243,8 +147,30 @@ private fun CompassWheelSection(
             dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow
         ), label = "wheel_angle"
     )
+    val textMeasurer = rememberTextMeasurer()
+
+    val cardinalLabels = remember {
+        mapOf(
+            0 to ("北" to RedPointer),
+            90 to ("东" to GoldLight),
+            180 to ("南" to GoldLight),
+            270 to ("西" to GoldLight)
+        )
+    }
+    val degreeTicks = remember { listOf(30, 60, 120, 150, 210, 240, 300, 330) }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val radius = size.minDimension / 2f
+            val center = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(
+                color = GoldMain.copy(alpha = 0.22f),
+                radius = radius * 0.995f,
+                center = center,
+                style = Stroke(width = 1.dp.toPx())
+            )
+        }
+
         Canvas(modifier = Modifier.fillMaxSize()) {
             rotate(degrees = rotationAngle) {
                 val radius = size.minDimension / 2f
@@ -253,39 +179,71 @@ private fun CompassWheelSection(
                 drawCircle(
                     brush = Brush.sweepGradient(
                         listOf(GoldDark, GoldLight, GoldMain, GoldLight, GoldDark)
-                    ), radius = radius * 0.98f, center = center, style = Stroke(width = 3.dp.toPx())
-                )
-                drawCircle(color = Color(0xFF08191E), radius = radius * 0.95f, center = center)
-                drawCircle(
-                    color = GoldMain.copy(alpha = 0.7f),
-                    radius = radius * 0.78f,
+                    ),
+                    radius = radius * 0.97f,
                     center = center,
-                    style = Stroke(width = 1.5.dp.toPx())
+                    style = Stroke(width = 3.2.dp.toPx())
                 )
                 drawCircle(
-                    color = GoldMain.copy(alpha = 0.7f),
-                    radius = radius * 0.56f,
+                    color = GoldMain.copy(alpha = 0.45f),
+                    radius = radius * 0.94f,
                     center = center,
-                    style = Stroke(width = 1.5.dp.toPx())
+                    style = Stroke(width = 1.dp.toPx())
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFF0C2229), Color(0xFF06151A)),
+                        center = center,
+                        radius = radius * 0.94f
+                    ), radius = radius * 0.94f, center = center
+                )
+
+                // 东西南北四正字与角度数字共用外侧环带（0.905R .. 0.755R），径向中心在 0.830R
+                val labelRingCenterR = radius * 0.830f
+                // 卦象环向内部扩张（0.755R .. 0.450R），径向中心在 0.6025R
+                val guaRingCenterR = radius * 0.6025f
+                drawCircle(
+                    color = GoldMain.copy(alpha = 0.42f),
+                    radius = radius * 0.905f,
+                    center = center,
+                    style = Stroke(width = 0.9.dp.toPx())
+                )
+                drawCircle(
+                    color = GoldMain.copy(alpha = 0.72f),
+                    radius = radius * 0.755f,
+                    center = center,
+                    style = Stroke(width = 1.4.dp.toPx())
+                )
+                drawCircle(
+                    color = GoldMain.copy(alpha = 0.68f),
+                    radius = radius * 0.450f,
+                    center = center,
+                    style = Stroke(width = 1.4.dp.toPx())
+                )
+                drawCircle(
+                    color = GoldMain.copy(alpha = 0.35f),
+                    radius = radius * 0.330f,
+                    center = center,
+                    style = Stroke(width = 1.dp.toPx())
                 )
 
                 for (deg in 0 until 360 step 2) {
                     val rad = Math.toRadians((deg - 90).toDouble())
                     val cosA = cos(rad).toFloat()
                     val sinA = sin(rad).toFloat()
-                    val outerR = radius * 0.94f
+                    val outerR = radius * 0.936f
                     val innerR = when {
-                        deg % 30 == 0 -> radius * 0.84f
-                        deg % 10 == 0 -> radius * 0.88f
-                        else -> radius * 0.91f
+                        deg % 30 == 0 -> radius * 0.906f
+                        deg % 10 == 0 -> radius * 0.916f
+                        else -> radius * 0.923f
                     }
                     val widthPx = when {
-                        deg % 30 == 0 -> 2.dp.toPx()
-                        deg % 10 == 0 -> 1.2.dp.toPx()
-                        else -> 0.8.dp.toPx()
+                        deg % 30 == 0 -> 1.7.dp.toPx()
+                        deg % 10 == 0 -> 1.0.dp.toPx()
+                        else -> 0.7.dp.toPx()
                     }
                     drawLine(
-                        color = if (deg == 0) RedPointer else GoldLight.copy(alpha = 0.85f),
+                        color = if (deg == 0) RedPointer else GoldLight.copy(alpha = 0.78f),
                         start = Offset(center.x + cosA * innerR, center.y + sinA * innerR),
                         end = Offset(center.x + cosA * outerR, center.y + sinA * outerR),
                         strokeWidth = widthPx,
@@ -293,27 +251,84 @@ private fun CompassWheelSection(
                     )
                 }
 
+                cardinalLabels.forEach { (deg, pair) ->
+                    val (charText, charColor) = pair
+                    rotate(degrees = deg.toFloat(), pivot = center) {
+                        val measured = textMeasurer.measure(
+                            text = charText, style = TextStyle(
+                                color = charColor, fontSize = 13.sp, fontWeight = FontWeight.Bold
+                            )
+                        )
+                        drawText(
+                            textLayoutResult = measured, topLeft = Offset(
+                                center.x - measured.size.width / 2f,
+                                center.y - labelRingCenterR - measured.size.height / 2f
+                            )
+                        )
+                    }
+                }
+
+                degreeTicks.forEach { deg ->
+                    rotate(degrees = deg.toFloat(), pivot = center) {
+                        val measured = textMeasurer.measure(
+                            text = deg.toString(), style = TextStyle(
+                                color = GoldLight.copy(alpha = 0.88f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        )
+                        drawText(
+                            textLayoutResult = measured, topLeft = Offset(
+                                center.x - measured.size.width / 2f,
+                                center.y - labelRingCenterR - measured.size.height / 2f
+                            )
+                        )
+                    }
+                }
+
                 BaguaSectors.forEach { sector ->
                     val boundaryDeg = sector.centerAngle - 22.5f
                     val boundaryRad = Math.toRadians((boundaryDeg - 90).toDouble())
                     drawLine(
-                        color = GoldMain.copy(alpha = 0.6f), start = Offset(
-                            center.x + cos(boundaryRad).toFloat() * radius * 0.56f,
-                            center.y + sin(boundaryRad).toFloat() * radius * 0.56f
+                        color = GoldMain.copy(alpha = 0.62f), start = Offset(
+                            center.x + cos(boundaryRad).toFloat() * radius * 0.450f,
+                            center.y + sin(boundaryRad).toFloat() * radius * 0.450f
                         ), end = Offset(
-                            center.x + cos(boundaryRad).toFloat() * radius * 0.78f,
-                            center.y + sin(boundaryRad).toFloat() * radius * 0.78f
+                            center.x + cos(boundaryRad).toFloat() * radius * 0.755f,
+                            center.y + sin(boundaryRad).toFloat() * radius * 0.755f
                         ), strokeWidth = 1.dp.toPx()
                     )
 
                     rotate(degrees = sector.centerAngle, pivot = center) {
-                        val baseY = center.y - radius * 0.63f
-                        val yaoWidth = 26.dp.toPx()
-                        val yaoGap = 6.dp.toPx()
-                        val strokeH = 2.6.dp.toPx()
+                        val yaoWidth = 24.dp.toPx()
+                        val yaoGap = 5.6.dp.toPx()
+                        val strokeH = 2.4.dp.toPx()
+                        // 三爻视觉总高度：第一爻上边缘到第三爻下边缘
+                        val yaoVisualHeight = 2 * yaoGap + strokeH
+                        // 卦象与卦名之间的视觉间距
+                        val groupGap = 4.dp.toPx()
 
+                        val guaMeasured = textMeasurer.measure(
+                            text = sector.name, style = TextStyle(
+                                color = if (sector.name == "坎") GoldLight else GoldMain,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        // 补偿字体行高上下留白，使中文字形视觉中心与整体对齐
+                        val textVisualHeight = guaMeasured.size.height.toFloat() * 0.82f
+                        val textTopOffset =
+                            (guaMeasured.size.height.toFloat() - textVisualHeight) * 0.45f
+
+                        // 整体视觉高度与整体视觉中心（严格对齐 guaRingCenterR）
+                        val totalVisualHeight = yaoVisualHeight + groupGap + textVisualHeight
+                        val targetCenterY = center.y - guaRingCenterR
+                        val visualTopY = targetCenterY - totalVisualHeight / 2f
+
+                        // 第一爻中心线位置
+                        val firstYaoCenterY = visualTopY + strokeH / 2f
                         sector.linesFromBottom.forEachIndexed { idx, isYang ->
-                            val y = baseY - idx * yaoGap
+                            val y = firstYaoCenterY + idx * yaoGap
                             if (isYang == 1) {
                                 drawLine(
                                     color = GoldLight,
@@ -323,7 +338,7 @@ private fun CompassWheelSection(
                                     cap = StrokeCap.Square
                                 )
                             } else {
-                                val breakGap = yaoWidth * 0.2f
+                                val breakGap = yaoWidth * 0.22f
                                 drawLine(
                                     color = GoldLight,
                                     start = Offset(center.x - yaoWidth / 2f, y),
@@ -340,6 +355,15 @@ private fun CompassWheelSection(
                                 )
                             }
                         }
+
+                        // 卦名紧跟在三爻视觉底边下方 groupGap 处
+                        val guaVisualTopY = visualTopY + yaoVisualHeight + groupGap
+                        drawText(
+                            textLayoutResult = guaMeasured, topLeft = Offset(
+                                center.x - guaMeasured.size.width / 2f,
+                                guaVisualTopY - textTopOffset
+                            )
+                        )
                     }
                 }
             }
@@ -347,33 +371,62 @@ private fun CompassWheelSection(
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height / 2f)
-            val needleLen = size.minDimension * 0.34f
-            val halfW = 8.dp.toPx()
+            val needleLen = size.minDimension * 0.26f
+            val halfW = 7.dp.toPx()
 
             val northNeedle = Path().apply {
                 moveTo(center.x, center.y - needleLen)
                 lineTo(center.x + halfW, center.y)
-                lineTo(center.x - halfW, center.y)
+                lineTo(center.x, center.y - 4.dp.toPx())
                 close()
             }
             drawPath(northNeedle, color = RedPointer)
 
-            val southNeedle = Path().apply {
-                moveTo(center.x, center.y + needleLen)
-                lineTo(center.x + halfW, center.y)
+            val northNeedleHighlight = Path().apply {
+                moveTo(center.x, center.y - needleLen)
+                lineTo(center.x, center.y - 4.dp.toPx())
                 lineTo(center.x - halfW, center.y)
                 close()
             }
-            drawPath(southNeedle, color = Color(0xFFF8FAFC))
+            drawPath(northNeedleHighlight, color = Color(0xFFFF6B6B))
 
-            drawCircle(color = GoldLight, radius = 12.dp.toPx(), center = center)
+            val southNeedle = Path().apply {
+                moveTo(center.x, center.y + needleLen)
+                lineTo(center.x + halfW, center.y)
+                lineTo(center.x, center.y + 4.dp.toPx())
+                close()
+            }
+            drawPath(southNeedle, color = Color(0xFFD8E2E6))
+
+            val southNeedleHighlight = Path().apply {
+                moveTo(center.x, center.y + needleLen)
+                lineTo(center.x, center.y + 4.dp.toPx())
+                lineTo(center.x - halfW, center.y)
+                close()
+            }
+            drawPath(southNeedleHighlight, color = Color(0xFFFFFFFF))
+
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.45f),
+                radius = 13.dp.toPx(),
+                center = center + Offset(0f, 2.dp.toPx())
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(GoldLight, GoldMain, GoldDark),
+                    center = center - Offset(3.dp.toPx(), 3.dp.toPx()),
+                    radius = 13.dp.toPx()
+                ), radius = 12.dp.toPx(), center = center
+            )
             drawCircle(
                 color = GoldDark,
                 radius = 12.dp.toPx(),
                 center = center,
-                style = Stroke(2.dp.toPx())
+                style = Stroke(width = 1.5.dp.toPx())
             )
-            drawCircle(color = Color(0xFF4A3714), radius = 4.dp.toPx(), center = center)
+            drawCircle(
+                color = Color(0xFF4A3714), radius = 4.dp.toPx(), center = center
+            )
         }
     }
 }
@@ -383,44 +436,67 @@ private fun DirectionBannerSection(azimuth: Float) {
     val (mainText, subText) = remember(azimuth) { calculateDirectionInfo(azimuth) }
     val parts = mainText.split(" ")
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth(0.82f)
-            .clip(RoundedCornerShape(28.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(Color(0xFF0A1D23), Color(0xFF14313A), Color(0xFF0A1D23))
-                )
-            )
-            .border(1.dp, GoldMain.copy(alpha = 0.55f), RoundedCornerShape(28.dp))
-            .padding(vertical = 10.dp, horizontal = 20.dp), contentAlignment = Alignment.Center
+    Row(
+        modifier = Modifier.fillMaxWidth(0.88f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = parts.firstOrNull().orEmpty(),
-                    color = Color.White,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                if (parts.size > 1) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = parts[1],
-                        color = GoldLight,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold
+        Text(
+            text = "‹",
+            color = GoldMain.copy(alpha = 0.75f),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Light,
+            modifier = Modifier.padding(end = 6.dp)
+        )
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(28.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF0A1D23), Color(0xFF14313A), Color(0xFF0A1D23))
                     )
+                )
+                .border(1.dp, GoldMain.copy(alpha = 0.55f), RoundedCornerShape(28.dp))
+                .padding(vertical = 8.dp, horizontal = 18.dp), contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = parts.firstOrNull().orEmpty(),
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (parts.size > 1) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = parts[1],
+                            color = GoldLight,
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
+                Text(text = subText, color = InkSecondary, fontSize = 11.sp)
             }
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(text = subText, color = InkSecondary, fontSize = 12.sp)
         }
+
+        Text(
+            text = "›",
+            color = GoldMain.copy(alpha = 0.75f),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Light,
+            modifier = Modifier.padding(start = 6.dp)
+        )
     }
 }
 
 @Composable
-private fun MetricsGridSection(data: CompassData) {
+private fun MetricsGridSection(
+    data: CompassData, modifier: Modifier = Modifier
+) {
     val soundLabel = when {
         data.soundDb < 50f -> "安静"
         data.soundDb < 70f -> "适中"
@@ -439,9 +515,14 @@ private fun MetricsGridSection(data: CompassData) {
     }
     val tempLabel = if (data.temperatureC < 38f) "正常" else "偏热"
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             MetricTile(
                 glyphType = MetricGlyphType.SOUND,
@@ -454,7 +535,9 @@ private fun MetricsGridSection(data: CompassData) {
                 ratio = ((data.soundDb - 20f) / 80f).coerceIn(0.1f, 1f),
                 barColor = GreenOk,
                 hasBar = true,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
             )
             MetricTile(
                 glyphType = MetricGlyphType.MAGNET,
@@ -467,7 +550,9 @@ private fun MetricsGridSection(data: CompassData) {
                 ratio = (data.magneticField / 100f).coerceIn(0.1f, 1f),
                 barColor = BlueMag,
                 hasBar = true,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
             )
             MetricTile(
                 glyphType = MetricGlyphType.SUN,
@@ -480,12 +565,17 @@ private fun MetricsGridSection(data: CompassData) {
                 ratio = (data.lightLux / 600f).coerceIn(0.1f, 1f),
                 barColor = AmberLight,
                 hasBar = true,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
             )
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             MetricTile(
                 glyphType = MetricGlyphType.TILT,
@@ -498,7 +588,9 @@ private fun MetricsGridSection(data: CompassData) {
                 ratio = 0.5f,
                 barColor = GreenOk,
                 hasBar = false,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
             )
             MetricTile(
                 glyphType = MetricGlyphType.MOUNTAIN,
@@ -511,7 +603,9 @@ private fun MetricsGridSection(data: CompassData) {
                 ratio = 0.4f,
                 barColor = InkSecondary,
                 hasBar = false,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
             )
             MetricTile(
                 glyphType = MetricGlyphType.THERMO,
@@ -524,7 +618,9 @@ private fun MetricsGridSection(data: CompassData) {
                 ratio = 0.6f,
                 barColor = AmberLight,
                 hasBar = false,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
             )
         }
     }
@@ -665,26 +761,24 @@ private fun MetricTile(
             .clip(RoundedCornerShape(14.dp))
             .background(PanelBg)
             .border(1.dp, PanelBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 10.dp, vertical = 12.dp)
+            .padding(horizontal = 9.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             MetricGlyph(
-                type = glyphType, tint = iconColor, modifier = Modifier.size(16.dp)
+                type = glyphType, tint = iconColor, modifier = Modifier.size(15.dp)
             )
             Spacer(modifier = Modifier.width(4.dp))
-            Text(text = label, color = InkSecondary, fontSize = 12.sp, maxLines = 1)
+            Text(text = label, color = InkSecondary, fontSize = 11.sp, maxLines = 1)
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = value, color = InkPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(text = value, color = InkPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(3.dp))
-            Text(text = unit, color = InkSecondary, fontSize = 12.sp)
+            Text(text = unit, color = InkSecondary, fontSize = 11.sp)
         }
 
         if (hasBar) {
-            Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -693,15 +787,13 @@ private fun MetricTile(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(5.dp)
+                            .height(4.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(if (index < litBars) barColor else Color.White.copy(alpha = 0.10f))
                     )
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(6.dp))
 
         Text(
             text = status,
@@ -714,14 +806,15 @@ private fun MetricTile(
 }
 
 @Composable
-private fun StatusFooterSection(healthy: Boolean) {
+private fun StatusFooterSection(
+    healthy: Boolean, modifier: Modifier = Modifier
+) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(PanelBg)
             .border(1.dp, PanelBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -743,142 +836,12 @@ private fun StatusFooterSection(healthy: Boolean) {
             Text(
                 text = if (healthy) "传感器运行正常" else "传感器信号较弱，请远离磁干扰源",
                 color = if (healthy) GreenOk else AmberLight,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Medium
             )
             Text(
-                text = "以上数据仅供参考，不构成专业建议。", color = InkSecondary, fontSize = 11.sp
+                text = "以上数据仅供参考，不构成专业建议。", color = InkSecondary, fontSize = 10.sp
             )
-        }
-    }
-}
-
-@Composable
-private fun NavGlyph(
-    type: NavGlyphType, tint: Color, modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = 1.8.dp.toPx()
-
-        when (type) {
-            NavGlyphType.COMPASS -> {
-                drawCircle(
-                    tint,
-                    radius = w * 0.38f,
-                    center = Offset(w * 0.5f, h * 0.5f),
-                    style = Stroke(stroke)
-                )
-                val diamond = Path().apply {
-                    moveTo(w * 0.50f, h * 0.24f)
-                    lineTo(w * 0.62f, h * 0.50f)
-                    lineTo(w * 0.50f, h * 0.76f)
-                    lineTo(w * 0.38f, h * 0.50f)
-                    close()
-                }
-                drawPath(diamond, color = tint)
-            }
-
-            NavGlyphType.CHART -> {
-                drawRoundRect(
-                    tint,
-                    Offset(w * 0.18f, h * 0.52f),
-                    Size(w * 0.14f, h * 0.28f),
-                    CornerRadius(2.dp.toPx(), 2.dp.toPx())
-                )
-                drawRoundRect(
-                    tint,
-                    Offset(w * 0.43f, h * 0.24f),
-                    Size(w * 0.14f, h * 0.56f),
-                    CornerRadius(2.dp.toPx(), 2.dp.toPx())
-                )
-                drawRoundRect(
-                    tint,
-                    Offset(w * 0.68f, h * 0.38f),
-                    Size(w * 0.14f, h * 0.42f),
-                    CornerRadius(2.dp.toPx(), 2.dp.toPx())
-                )
-            }
-
-            NavGlyphType.TOOLS -> {
-                val cell = w * 0.26f
-                val gap = w * 0.10f
-                val startX = (w - cell * 2 - gap) / 2f
-                val startY = (h - cell * 2 - gap) / 2f
-                for (r in 0..1) {
-                    for (c in 0..1) {
-                        drawRoundRect(
-                            color = tint,
-                            topLeft = Offset(startX + c * (cell + gap), startY + r * (cell + gap)),
-                            size = Size(cell, cell),
-                            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
-                            style = Stroke(stroke)
-                        )
-                    }
-                }
-            }
-
-            NavGlyphType.BOOK -> {
-                drawRoundRect(
-                    color = tint,
-                    topLeft = Offset(w * 0.18f, h * 0.20f),
-                    size = Size(w * 0.64f, h * 0.60f),
-                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
-                    style = Stroke(stroke)
-                )
-                drawLine(
-                    tint,
-                    Offset(w * 0.50f, h * 0.20f),
-                    Offset(w * 0.50f, h * 0.80f),
-                    strokeWidth = stroke
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BottomTabBar(
-    selectedTab: Int, onTabSelected: (Int) -> Unit, modifier: Modifier = Modifier
-) {
-    val tabs = listOf(
-        Triple("罗盘", NavGlyphType.COMPASS, 0),
-        Triple("数据", NavGlyphType.CHART, 1),
-        Triple("工具", NavGlyphType.TOOLS, 2),
-        Triple("知识", NavGlyphType.BOOK, 3)
-    )
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(68.dp)
-            .background(Color(0xF2061216))
-            .border(1.dp, Color.White.copy(alpha = 0.06f))
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.SpaceAround,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        tabs.forEach { (title, glyph, index) ->
-            val isSelected = selectedTab == index
-            val contentColor = if (isSelected) GoldLight else InkSecondary
-            Column(modifier = Modifier
-                .weight(1f)
-                .clickable { onTabSelected(index) }
-                .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center) {
-                NavGlyph(
-                    type = glyph, tint = contentColor, modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = title,
-                    color = contentColor,
-                    fontSize = 11.sp,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                )
-            }
         }
     }
 }
