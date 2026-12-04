@@ -156,8 +156,7 @@ private enum class MetricGlyphType {
 
 /**
  * 风水罗盘单屏主界面
- * 采用固定比例纵向拆分（无滚动）
- * 依次承载罗盘转盘、当前朝向与卦象横幅以及 2x3 环境数据卡片网格
+ * 上方罗盘占用剩余空间自适应，中间朝向与卦象横幅按内容自适应撑开，底部维持 2x3 正方形环境数据卡片网格
  *
  * @param modifier 外部传入的修饰符，用于控制根布局尺寸或额外定位。
  * @param data 罗盘与环境传感器聚合数据状态
@@ -189,7 +188,7 @@ fun FengShuiScreen(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.43f),
+                    .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
                 // 为罗盘上方外部指示标、外圈光晕内边距及外边距留出纵向空间余量
@@ -203,7 +202,7 @@ fun FengShuiScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.19f),
+                    .wrapContentHeight(),
                 contentAlignment = Alignment.Center
             ) {
                 DirectionBannerSection(
@@ -697,7 +696,7 @@ private fun MiniTrigramGlyph(
 }
 
 /**
- * 朝向与卦象显示横幅组件
+ * 朝向与卦象显示横幅组件，按内容高度自适应撑开避免小屏或大字号下末行裁切
  */
 @Composable
 private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
@@ -709,7 +708,6 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
     val spBadge = with(density) { dimensionResource(R.dimen.sp_12).toSp() }
     val padArrowEnd = dimensionResource(R.dimen.dp_6)
     val padArrowStart = dimensionResource(R.dimen.dp_6)
-    val padBannerV = dimensionResource(R.dimen.dp_10)
     val padBannerH = dimensionResource(R.dimen.dp_18)
 
     val degBucket = remember(azimuth) { normalizeAzimuthDeg(azimuth).roundToInt() % 360 }
@@ -717,7 +715,9 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
     val parts = summary.directionText.split(" ")
 
     Row(
-        modifier = Modifier.fillMaxWidth(0.92f),
+        modifier = Modifier
+            .fillMaxWidth(0.92f)
+            .wrapContentHeight(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
@@ -732,15 +732,17 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
         Box(
             modifier = Modifier
                 .weight(1f)
+                .wrapContentHeight()
                 .clip(RoundedCornerShape(24.dp))
                 .background(Brush.horizontalGradient(palette.bannerGradient))
                 .border(1.dp, palette.goldMain.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
-                .padding(vertical = padBannerV, horizontal = padBannerH),
+                .padding(vertical = 8.dp, horizontal = padBannerH),
             contentAlignment = Alignment.Center
         ) {
             Column(
+                modifier = Modifier.wrapContentHeight(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
