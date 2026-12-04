@@ -24,7 +24,7 @@ import com.zsp.today.module.function.value.FunctionCondition;
 import com.zsp.today.module.heartbox.HeartBoxActivity;
 import com.zsp.today.module.homecome.HomeComeActivity;
 import com.zsp.today.module.homepage.bean.HomePageMenuEnum;
-import com.zsp.today.module.lingfang.LingFangActivity;
+import com.zsp.today.module.sightline.FengShuiCompassActivity;
 import com.zsp.today.module.network.NetworkActivity;
 import com.zsp.today.module.poetry.PoetryActivity;
 import com.zsp.today.module.zhilin.ZhiLinActivity;
@@ -328,7 +328,7 @@ public class HomePageFragmentKit {
                 break;
             // 灵方
             case 5:
-                IntentJump.getInstance().jump(null, appCompatActivity, false, LingFangActivity.class);
+                IntentJump.getInstance().jump(null, appCompatActivity, false, FengShuiCompassActivity.class);
                 break;
             // 探测
             case 6:

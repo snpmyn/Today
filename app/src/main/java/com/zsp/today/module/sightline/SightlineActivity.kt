@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -40,8 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowCompat
 import com.zsp.today.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
@@ -64,20 +64,12 @@ class FengShuiCompassActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // 开启边缘到边缘（Edge-to-Edge）显示，使内容可延伸到状态栏与导航栏区域
         enableEdgeToEdge()
+        syncSystemBarAppearance()
         // 绑定 XML 布局文件，布局中包含用于承载 Compose 界面的 ComposeView（R.id.compose_view）
         setContentView(R.layout.activity_sightline)
-        // 监听根视图（R.id.main）的系统栏 Insets 变化，并为视图设置系统栏内边距，防止内容被状态栏或导航栏遮挡
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            // 获取状态栏与导航栏对应的系统栏 Insets 尺寸
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            // 将系统栏上下左右边距应用为视图的 padding
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            // 返回处理后的 insets
-            insets
-        }
 
         // 查找 XML 布局中的 ComposeView 实例
-        val composeView = findViewById<ComposeView>(R.id.compose_view)
+        val composeView = findViewById<ComposeView>(R.id.sightlineActivityCv)
         // 在 ComposeView 中设置并挂载 Compose UI 内容
         composeView.setContent {
             // 订阅并获取实时变化的罗盘与环境传感器数据快照
@@ -87,7 +79,19 @@ class FengShuiCompassActivity : AppCompatActivity() {
                 data = compassData
             )
         }
+    }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        syncSystemBarAppearance(newConfig)
+    }
+
+    private fun syncSystemBarAppearance(config: Configuration = resources.configuration) {
+        val isDark =
+            (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !isDark
+        controller.isAppearanceLightNavigationBars = !isDark
     }
 }
 

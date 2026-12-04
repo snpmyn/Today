@@ -1,11 +1,13 @@
 package com.zsp.today.module.sightline
 
+import android.content.res.Configuration
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,30 +60,88 @@ import kotlin.math.sin
  * @author 郑少鹏
  * @desc
  */
-// 整体背景渐变色：顶部、底部与循环回顶部的深青色色值，营造罗盘沉稳底色
-private val BgTop = Color(0xFF07161B)
-private val BgBottom = Color(0xFF0A2128)
+private data class SightlinePalette(
+    val isDark: Boolean,
+    val bgTop: Color,
+    val bgBottom: Color,
+    val dialFaceStart: Color,
+    val dialFaceEnd: Color,
+    val goldMain: Color,
+    val goldLight: Color,
+    val goldDark: Color,
+    val redPointer: Color,
+    val whiteNeedle: Color,
+    val pivotHighlight: Color,
+    val bannerGradient: List<Color>,
+    val bannerPrimaryText: Color,
+    val badgeBg: Color,
+    val badgeBorder: Color,
+    val panelBg: Color,
+    val panelBorder: Color,
+    val inkPrimary: Color,
+    val inkSecondary: Color,
+    val greenOk: Color,
+    val blueMag: Color,
+    val amberLight: Color,
+    val barTrack: Color
+)
 
-// 金色系色值：主金用于边框与圆环，亮金用于高亮文字、爻线与指针轴高光，暗金用于扫色渐变两端与阴影
-private val GoldMain = Color(0xFFD6B26E)
-private val GoldLight = Color(0xFFF0D396)
-private val GoldDark = Color(0xFF8C7141)
+private val DarkPalette = SightlinePalette(
+    isDark = true,
+    bgTop = Color(0xFF07161B),
+    bgBottom = Color(0xFF0A2128),
+    dialFaceStart = Color(0xFF0C2229),
+    dialFaceEnd = Color(0xFF06151A),
+    goldMain = Color(0xFFD6B26E),
+    goldLight = Color(0xFFF0D396),
+    goldDark = Color(0xFF8C7141),
+    redPointer = Color(0xFFE53935),
+    whiteNeedle = Color.White,
+    pivotHighlight = Color(0xFFFFF3C4),
+    bannerGradient = listOf(Color(0xFF0A1D23), Color(0xFF14313A), Color(0xFF0A1D23)),
+    bannerPrimaryText = Color.White,
+    badgeBg = Color(0xFFD6B26E).copy(alpha = 0.14f),
+    badgeBorder = Color(0xFFD6B26E).copy(alpha = 0.45f),
+    panelBg = Color(0xCC0D232A),
+    panelBorder = Color(0x33D6B26E),
+    inkPrimary = Color(0xFFF3F6F7),
+    inkSecondary = Color(0xFF9BB0B7),
+    greenOk = Color(0xFF34D399),
+    blueMag = Color(0xFF38BDF8),
+    amberLight = Color(0xFFFBBF24),
+    barTrack = Color.White.copy(alpha = 0.10f)
+)
 
-// 红色指针色：用于正北刻度线、指北针与温度指标图标
-private val RedPointer = Color(0xFFE53935)
+private val LightPalette = SightlinePalette(
+    isDark = false,
+    bgTop = Color(0xFFF6F2E9),
+    bgBottom = Color(0xFFECE5D5),
+    dialFaceStart = Color(0xFFFCFBF7),
+    dialFaceEnd = Color(0xFFEAE2D1),
+    goldMain = Color(0xFF9A7228),
+    goldLight = Color(0xFF6F4E14),
+    goldDark = Color(0xFFC49E54),
+    redPointer = Color(0xFFD32F2F),
+    whiteNeedle = Color(0xFFFFFDF9),
+    pivotHighlight = Color(0xFFFFF8E1),
+    bannerGradient = listOf(Color(0xFFF3EEE3), Color(0xFFFAF6EE), Color(0xFFF3EEE3)),
+    bannerPrimaryText = Color(0xFF152226),
+    badgeBg = Color(0xFF9A7228).copy(alpha = 0.12f),
+    badgeBorder = Color(0xFF9A7228).copy(alpha = 0.40f),
+    panelBg = Color(0xE8FFFDF9),
+    panelBorder = Color(0x4D9A7228),
+    inkPrimary = Color(0xFF152226),
+    inkSecondary = Color(0xFF566B72),
+    greenOk = Color(0xFF059669),
+    blueMag = Color(0xFF0284C7),
+    amberLight = Color(0xFFD97706),
+    barTrack = Color(0xFF152226).copy(alpha = 0.10f)
+)
 
-// 半透明深色卡片背景与半透明金边边框色
-private val PanelBg = Color(0xCC0D232A)
-private val PanelBorder = Color(0x33D6B26E)
-
-// 主文字与次要说明文字色值
-private val InkPrimary = Color(0xFFF3F6F7)
-private val InkSecondary = Color(0xFF9BB0B7)
-
-// 各指标与传感器状态提示色：绿色表示正常/良好，蓝色表示磁场，琥珀色表示光照或告警提示
-private val GreenOk = Color(0xFF34D399)
-private val BlueMag = Color(0xFF38BDF8)
-private val AmberLight = Color(0xFFFBBF24)
+@Composable
+private fun rememberSightlinePalette(isDark: Boolean = isSystemInDarkTheme()): SightlinePalette {
+    return remember(isDark) { if (isDark) DarkPalette else LightPalette }
+}
 
 // 六张环境指标卡片对应的矢量图标类型枚举，供 MetricGlyph 根据类型绘制不同图形
 private enum class MetricGlyphType {
@@ -99,13 +160,20 @@ private enum class MetricGlyphType {
 fun FengShuiScreen(
     modifier: Modifier = Modifier, data: CompassData = CompassData()
 ) {
+    val palette = rememberSightlinePalette()
     val padScreen = dimensionResource(R.dimen.dp_16)
-    // [Box] 层叠容器用法：这里是根布局，用来铺满全屏、绘制三段式垂直渐变背景，并设置四周内边距。
-    // 常用修饰符：fillMaxSize() 占满父级；background(...) 填色或渐变；padding(...) 留出内边距
+    // 外层 Box 铺满全屏并绘制渐变背景，覆盖状态栏与导航栏区域；内层再叠加 systemBarsPadding() 避让系统栏
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(BgTop, BgBottom, BgTop)))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        palette.bgTop, palette.bgBottom, palette.bgTop
+                    )
+                )
+            )
+            .systemBarsPadding()
             .padding(padScreen)
     ) {
         // [Column] 垂直线性布局用法：子项按从上到下顺序排列
@@ -129,7 +197,7 @@ fun FengShuiScreen(
                 // Modifier.size(dialSize) 把宽和高同时设为正方形 dialSize
                 val dialSize = min(maxWidth * 0.90f, maxHeight * 0.96f)
                 CompassWheelSection(
-                    azimuth = data.azimuth, modifier = Modifier.size(dialSize)
+                    azimuth = data.azimuth, palette = palette, modifier = Modifier.size(dialSize)
                 )
             }
 
@@ -140,7 +208,9 @@ fun FengShuiScreen(
                     .weight(0.19f),
                 contentAlignment = Alignment.Center
             ) {
-                DirectionBannerSection(azimuth = data.azimuth)
+                DirectionBannerSection(
+                    azimuth = data.azimuth, palette = palette
+                )
             }
 
             // 环境数据 2x3 网格：子卡片保持正方形，外层按内容高度自适应
@@ -151,7 +221,7 @@ fun FengShuiScreen(
                 contentAlignment = Alignment.Center
             ) {
                 MetricsGridSection(
-                    data = data, modifier = Modifier.fillMaxWidth()
+                    data = data, palette = palette, modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -163,11 +233,12 @@ fun FengShuiScreen(
  * 以及中心固定的双色指针与轴座组成。
  *
  * @param azimuth 当前方位角（单位：度，0° 为正北，顺时针递增）
+ * @param palette 当前深浅色主题调色板
  * @param modifier 外部修饰符，通常传入计算后的正方形尺寸
  */
 @Composable
 private fun CompassWheelSection(
-    azimuth: Float, modifier: Modifier = Modifier
+    azimuth: Float, palette: SightlinePalette, modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
     val spCardinal = with(density) { dimensionResource(R.dimen.sp_13).toSp() }
@@ -187,19 +258,19 @@ private fun CompassWheelSection(
     val activeSector = remember(degBucket) { resolveBaguaSector(degBucket.toFloat()) }
 
     // [remember] 用法：在 Composable 重组时缓存计算或集合结果，避免每次刷新界面都重新创建 Map。
-    val cardinalLabels = remember {
+    val cardinalLabels = remember(palette) {
         mapOf(
-            0 to ("北" to RedPointer),
-            90 to ("东" to GoldLight),
-            180 to ("南" to GoldLight),
-            270 to ("西" to GoldLight)
+            0 to ("北" to palette.redPointer),
+            90 to ("东" to palette.goldLight),
+            180 to ("南" to palette.goldLight),
+            270 to ("西" to palette.goldLight)
         )
     }
     // 30° 间隔的非四正角度数字列表
     val degreeTicks = remember { listOf(30, 60, 120, 150, 210, 240, 300, 330) }
 
     // 预测量四正字、角度数字与八卦卦名文本布局，避免每帧高频测量造成额外开销
-    val cardinalLayouts = remember(textMeasurer, spCardinal) {
+    val cardinalLayouts = remember(textMeasurer, spCardinal, cardinalLabels) {
         cardinalLabels.mapValues { (_, pair) ->
             val (charText, charColor) = pair
             textMeasurer.measure(
@@ -209,22 +280,22 @@ private fun CompassWheelSection(
             )
         }
     }
-    val degreeLayouts = remember(textMeasurer, spDegree) {
+    val degreeLayouts = remember(textMeasurer, spDegree, palette) {
         degreeTicks.associateWith { deg ->
             textMeasurer.measure(
                 text = deg.toString(), style = TextStyle(
-                    color = GoldLight.copy(alpha = 0.88f),
+                    color = palette.goldLight.copy(alpha = 0.88f),
                     fontSize = spDegree,
                     fontWeight = FontWeight.Medium
                 )
             )
         }
     }
-    val baguaLayouts = remember(textMeasurer, spBagua) {
+    val baguaLayouts = remember(textMeasurer, spBagua, palette) {
         BaguaSectors.associate { sector ->
             sector.name to textMeasurer.measure(
                 text = sector.name, style = TextStyle(
-                    color = GoldLight, fontSize = spBagua, fontWeight = FontWeight.Bold
+                    color = palette.goldLight, fontSize = spBagua, fontWeight = FontWeight.Bold
                 )
             )
         }
@@ -238,7 +309,7 @@ private fun CompassWheelSection(
             val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
             drawCircle(
-                color = GoldMain.copy(alpha = 0.22f),
+                color = palette.goldMain.copy(alpha = 0.22f),
                 radius = radius * 0.995f,
                 center = center,
                 style = Stroke(width = 1.dp.toPx())
@@ -255,7 +326,13 @@ private fun CompassWheelSection(
                 // Brush.sweepGradient 围绕圆心按角度做环形渐变，配合 Stroke(...) 只描边不填充内部
                 drawCircle(
                     brush = Brush.sweepGradient(
-                        listOf(GoldDark, GoldLight, GoldMain, GoldLight, GoldDark)
+                        listOf(
+                            palette.goldDark,
+                            palette.goldLight,
+                            palette.goldMain,
+                            palette.goldLight,
+                            palette.goldDark
+                        )
                     ),
                     radius = radius * 0.97f,
                     center = center,
@@ -263,7 +340,7 @@ private fun CompassWheelSection(
                 )
                 // 外圈内侧细金线
                 drawCircle(
-                    color = GoldMain.copy(alpha = 0.45f),
+                    color = palette.goldMain.copy(alpha = 0.45f),
                     radius = radius * 0.94f,
                     center = center,
                     style = Stroke(width = 1.dp.toPx())
@@ -271,7 +348,7 @@ private fun CompassWheelSection(
                 // Brush.radialGradient 从圆心向四周做径向渐变，不传 style 时默认填充实心圆
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFF0C2229), Color(0xFF06151A)),
+                        colors = listOf(palette.dialFaceStart, palette.dialFaceEnd),
                         center = center,
                         radius = radius * 0.94f
                     ), radius = radius * 0.94f, center = center
@@ -287,25 +364,25 @@ private fun CompassWheelSection(
 
                 // 各同心环边界线（从外到内依次为：文字环外沿 0.905R、文字环内沿/卦象环外沿 0.755R、内二圈 0.450R、内一圈 0.330R）
                 drawCircle(
-                    color = GoldMain.copy(alpha = 0.42f),
+                    color = palette.goldMain.copy(alpha = 0.42f),
                     radius = radius * 0.905f,
                     center = center,
                     style = Stroke(width = 0.9.dp.toPx())
                 )
                 drawCircle(
-                    color = GoldMain.copy(alpha = 0.72f),
+                    color = palette.goldMain.copy(alpha = 0.72f),
                     radius = radius * 0.755f,
                     center = center,
                     style = Stroke(width = 1.4.dp.toPx())
                 )
                 drawCircle(
-                    color = GoldMain.copy(alpha = 0.68f),
+                    color = palette.goldMain.copy(alpha = 0.68f),
                     radius = innerTwoR,
                     center = center,
                     style = Stroke(width = 1.4.dp.toPx())
                 )
                 drawCircle(
-                    color = GoldMain.copy(alpha = 0.35f),
+                    color = palette.goldMain.copy(alpha = 0.35f),
                     radius = innerOneR,
                     center = center,
                     style = Stroke(width = 1.dp.toPx())
@@ -330,7 +407,7 @@ private fun CompassWheelSection(
                     }
                     // drawLine 通过 start 和 end 两个 Offset 坐标绘制线段
                     drawLine(
-                        color = if (deg == 0) RedPointer else GoldLight.copy(alpha = 0.78f),
+                        color = if (deg == 0) palette.redPointer else palette.goldLight.copy(alpha = 0.78f),
                         start = Offset(center.x + cosA * innerR, center.y + sinA * innerR),
                         end = Offset(center.x + cosA * outerR, center.y + sinA * outerR),
                         strokeWidth = widthPx,
@@ -370,7 +447,7 @@ private fun CompassWheelSection(
                     val boundaryRad = Math.toRadians((boundaryDeg - 90).toDouble())
                     // 绘制当前扇区逆时针侧的径向分隔线（横跨卦象环 innerTwoR .. 0.755R）
                     drawLine(
-                        color = GoldMain.copy(alpha = 0.62f), start = Offset(
+                        color = palette.goldMain.copy(alpha = 0.62f), start = Offset(
                             center.x + cos(boundaryRad).toFloat() * innerTwoR,
                             center.y + sin(boundaryRad).toFloat() * innerTwoR
                         ), end = Offset(
@@ -403,7 +480,7 @@ private fun CompassWheelSection(
                         // 逐爻绘制：isYang == 1 为完整阳爻横线；否则拆分为左右两段并留出 22% 宽度的断开间隙绘制阴爻
                         val firstYaoCenterY = visualTopY + strokeH / 2f
                         val yaoColor =
-                            if (isHighlighted) GoldLight else GoldMain.copy(alpha = 0.92f)
+                            if (isHighlighted) palette.goldLight else palette.goldMain.copy(alpha = 0.92f)
                         sector.linesFromBottom.forEachIndexed { idx, isYang ->
                             val y = firstYaoCenterY + idx * yaoGap
                             if (isYang == 1) {
@@ -462,7 +539,7 @@ private fun CompassWheelSection(
                 lineTo(center.x - halfW, center.y)
                 close()
             }
-            drawPath(redNeedle, color = RedPointer)
+            drawPath(redNeedle, color = palette.redPointer)
 
             // 下半段：纯白色指针
             val whiteNeedle = Path().apply {
@@ -471,20 +548,20 @@ private fun CompassWheelSection(
                 lineTo(center.x - halfW, center.y)
                 close()
             }
-            drawPath(whiteNeedle, color = Color.White)
+            drawPath(whiteNeedle, color = palette.whiteNeedle)
 
             // 中间：纯黄色中心轴
             drawCircle(
-                color = GoldLight, radius = 11.dp.toPx(), center = center
+                color = palette.goldLight, radius = 11.dp.toPx(), center = center
             )
             drawCircle(
-                color = GoldMain,
+                color = palette.goldMain,
                 radius = 11.dp.toPx(),
                 center = center,
                 style = Stroke(width = 1.5.dp.toPx())
             )
             drawCircle(
-                color = Color(0xFFFFF3C4), radius = 3.5.dp.toPx(), center = center
+                color = palette.pivotHighlight, radius = 3.5.dp.toPx(), center = center
             )
         }
     }
@@ -495,7 +572,7 @@ private fun CompassWheelSection(
  */
 @Composable
 private fun MiniTrigramGlyph(
-    linesFromBottom: IntArray, modifier: Modifier = Modifier
+    linesFromBottom: IntArray, lineColor: Color, modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
         val w = size.width
@@ -508,7 +585,7 @@ private fun MiniTrigramGlyph(
             val y = startCenterY - idx * gap
             if (isYang == 1) {
                 drawLine(
-                    color = GoldLight,
+                    color = lineColor,
                     start = Offset(0f, y),
                     end = Offset(w, y),
                     strokeWidth = strokeH,
@@ -517,14 +594,14 @@ private fun MiniTrigramGlyph(
             } else {
                 val breakGap = w * 0.24f
                 drawLine(
-                    color = GoldLight,
+                    color = lineColor,
                     start = Offset(0f, y),
                     end = Offset(w / 2f - breakGap / 2f, y),
                     strokeWidth = strokeH,
                     cap = StrokeCap.Square
                 )
                 drawLine(
-                    color = GoldLight,
+                    color = lineColor,
                     start = Offset(w / 2f + breakGap / 2f, y),
                     end = Offset(w, y),
                     strokeWidth = strokeH,
@@ -540,9 +617,10 @@ private fun MiniTrigramGlyph(
  * 采用四行纵向排版：第一行主方位与高亮角度，第二行宜忌提示词，第三行微型三爻与卦位五行徽章，第四行坐向与象意短语。
  *
  * @param azimuth 当前方位角（度）
+ * @param palette 当前深浅色主题调色板
  */
 @Composable
-private fun DirectionBannerSection(azimuth: Float) {
+private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
     val density = LocalDensity.current
     val spArrow = with(density) { dimensionResource(R.dimen.sp_20).toSp() }
     val spDirName = with(density) { dimensionResource(R.dimen.sp_21).toSp() }
@@ -570,7 +648,7 @@ private fun DirectionBannerSection(azimuth: Float) {
         // Modifier.padding(end = 6.dp) 在文字右侧留出 6dp 间距。
         Text(
             text = "‹",
-            color = GoldMain.copy(alpha = 0.75f),
+            color = palette.goldMain.copy(alpha = 0.75f),
             fontSize = spArrow,
             fontWeight = FontWeight.Light,
             modifier = Modifier.padding(end = padArrowEnd)
@@ -583,12 +661,8 @@ private fun DirectionBannerSection(azimuth: Float) {
             modifier = Modifier
                 .weight(1f)
                 .clip(RoundedCornerShape(24.dp))
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(Color(0xFF0A1D23), Color(0xFF14313A), Color(0xFF0A1D23))
-                    )
-                )
-                .border(1.dp, GoldMain.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+                .background(Brush.horizontalGradient(palette.bannerGradient))
+                .border(1.dp, palette.goldMain.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
                 .padding(vertical = padBannerV, horizontal = padBannerH),
             contentAlignment = Alignment.Center
         ) {
@@ -603,7 +677,7 @@ private fun DirectionBannerSection(azimuth: Float) {
                 ) {
                     Text(
                         text = parts.firstOrNull().orEmpty(),
-                        color = Color.White,
+                        color = palette.bannerPrimaryText,
                         fontSize = spDirName,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -615,7 +689,7 @@ private fun DirectionBannerSection(azimuth: Float) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = angleText,
-                            color = GoldLight,
+                            color = palette.goldLight,
                             fontSize = spDirAngle,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -627,7 +701,7 @@ private fun DirectionBannerSection(azimuth: Float) {
                 // 第二行：宜忌提示词放在卦象徽章上方
                 Text(
                     text = summary.advice,
-                    color = GoldMain,
+                    color = palette.goldMain,
                     fontSize = spSub,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
@@ -640,8 +714,8 @@ private fun DirectionBannerSection(azimuth: Float) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(GoldMain.copy(alpha = 0.14f))
-                        .border(0.8.dp, GoldMain.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .background(palette.badgeBg)
+                        .border(0.8.dp, palette.badgeBorder, RoundedCornerShape(10.dp))
                         .padding(horizontal = 9.dp, vertical = 2.dp)
                 ) {
                     Row(
@@ -650,11 +724,12 @@ private fun DirectionBannerSection(azimuth: Float) {
                     ) {
                         MiniTrigramGlyph(
                             linesFromBottom = summary.linesFromBottom,
+                            lineColor = palette.goldLight,
                             modifier = Modifier.size(width = 14.dp, height = 11.dp)
                         )
                         Text(
                             text = "${summary.guaName} · 五行属${summary.element}",
-                            color = GoldLight,
+                            color = palette.goldLight,
                             fontSize = spBadge,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -666,7 +741,7 @@ private fun DirectionBannerSection(azimuth: Float) {
                 // 第四行：当前坐向与精简卦象断语独立成行
                 Text(
                     text = "${summary.sittingAndFacing} · ${summary.motto}",
-                    color = InkSecondary,
+                    color = palette.inkSecondary,
                     fontSize = spSub,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -680,7 +755,7 @@ private fun DirectionBannerSection(azimuth: Float) {
         // 右侧装饰箭头
         Text(
             text = "›",
-            color = GoldMain.copy(alpha = 0.75f),
+            color = palette.goldMain.copy(alpha = 0.75f),
             fontSize = spArrow,
             fontWeight = FontWeight.Light,
             modifier = Modifier.padding(start = padArrowStart)
@@ -693,11 +768,12 @@ private fun DirectionBannerSection(azimuth: Float) {
  * 第二行展示设备倾斜、海拔高度、设备温度；六张卡片均保持正方形。
  *
  * @param data 包含各项环境与传感器读数的状态对象
+ * @param palette 当前深浅色主题调色板
  * @param modifier 外部修饰符
  */
 @Composable
 private fun MetricsGridSection(
-    data: CompassData, modifier: Modifier = Modifier
+    data: CompassData, palette: SightlinePalette, modifier: Modifier = Modifier
 ) {
     // 各指标阈值分级状态文本计算
     val soundLabel = when {
@@ -735,41 +811,47 @@ private fun MetricsGridSection(
             ) {
                 MetricTile(
                     glyphType = MetricGlyphType.SOUND,
-                    iconColor = GreenOk,
+                    iconColor = palette.greenOk,
+                    accentColor = palette.redPointer,
                     label = "环境声音",
                     value = "%.1f".format(data.soundDb),
                     unit = "dB",
                     status = soundLabel,
-                    statusColor = GreenOk,
+                    statusColor = palette.greenOk,
                     ratio = ((data.soundDb - 20f) / 80f).coerceIn(0.1f, 1f),
-                    barColor = GreenOk,
+                    barColor = palette.greenOk,
                     hasBar = true,
+                    palette = palette,
                     modifier = Modifier.size(tileSize)
                 )
                 MetricTile(
                     glyphType = MetricGlyphType.MAGNET,
-                    iconColor = BlueMag,
+                    iconColor = palette.blueMag,
+                    accentColor = palette.redPointer,
                     label = "磁场强度",
                     value = "%.1f".format(data.magneticField),
                     unit = "μT",
                     status = magLabel,
-                    statusColor = BlueMag,
+                    statusColor = palette.blueMag,
                     ratio = (data.magneticField / 100f).coerceIn(0.1f, 1f),
-                    barColor = BlueMag,
+                    barColor = palette.blueMag,
                     hasBar = true,
+                    palette = palette,
                     modifier = Modifier.size(tileSize)
                 )
                 MetricTile(
                     glyphType = MetricGlyphType.SUN,
-                    iconColor = AmberLight,
+                    iconColor = palette.amberLight,
+                    accentColor = palette.redPointer,
                     label = "环境光照",
                     value = "${data.lightLux.roundToInt()}",
                     unit = "lx",
                     status = lightLabel,
-                    statusColor = AmberLight,
+                    statusColor = palette.amberLight,
                     ratio = (data.lightLux / 600f).coerceIn(0.1f, 1f),
-                    barColor = AmberLight,
+                    barColor = palette.amberLight,
                     hasBar = true,
+                    palette = palette,
                     modifier = Modifier.size(tileSize)
                 )
             }
@@ -781,41 +863,47 @@ private fun MetricsGridSection(
             ) {
                 MetricTile(
                     glyphType = MetricGlyphType.TILT,
-                    iconColor = GreenOk,
+                    iconColor = palette.greenOk,
+                    accentColor = palette.redPointer,
                     label = "设备倾斜",
                     value = "%.1f".format(data.tiltAngle),
                     unit = "°",
                     status = tiltLabel,
-                    statusColor = GreenOk,
+                    statusColor = palette.greenOk,
                     ratio = 0.5f,
-                    barColor = GreenOk,
+                    barColor = palette.greenOk,
                     hasBar = false,
+                    palette = palette,
                     modifier = Modifier.size(tileSize)
                 )
                 MetricTile(
                     glyphType = MetricGlyphType.MOUNTAIN,
-                    iconColor = InkSecondary,
+                    iconColor = palette.inkSecondary,
+                    accentColor = palette.redPointer,
                     label = "海拔高度",
                     value = "${data.altitudeMeters}",
                     unit = "m",
                     status = "参考值",
-                    statusColor = InkSecondary,
+                    statusColor = palette.inkSecondary,
                     ratio = 0.4f,
-                    barColor = InkSecondary,
+                    barColor = palette.inkSecondary,
                     hasBar = false,
+                    palette = palette,
                     modifier = Modifier.size(tileSize)
                 )
                 MetricTile(
                     glyphType = MetricGlyphType.THERMO,
-                    iconColor = RedPointer,
+                    iconColor = palette.redPointer,
+                    accentColor = palette.redPointer,
                     label = "设备温度",
                     value = "%.1f".format(data.temperatureC),
                     unit = "℃",
                     status = tempLabel,
-                    statusColor = GreenOk,
+                    statusColor = palette.greenOk,
                     ratio = 0.6f,
-                    barColor = AmberLight,
+                    barColor = palette.amberLight,
                     hasBar = false,
+                    palette = palette,
                     modifier = Modifier.size(tileSize)
                 )
             }
@@ -829,11 +917,12 @@ private fun MetricsGridSection(
  *
  * @param type 图标类型枚举
  * @param tint 图标主色调
+ * @param accentColor 磁铁两极高亮色
  * @param modifier 图标尺寸与布局修饰符
  */
 @Composable
 private fun MetricGlyph(
-    type: MetricGlyphType, tint: Color, modifier: Modifier = Modifier
+    type: MetricGlyphType, tint: Color, accentColor: Color, modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
         val w = size.width
@@ -868,7 +957,7 @@ private fun MetricGlyph(
             }
 
             MetricGlyphType.MAGNET -> {
-                // U 形磁铁主体与自带两端分割区域：上移圆弧使视觉重心对齐文本，左右顶端自带分割区域直接用 RedPointer
+                // U 形磁铁主体与自带两端分割区域：上移圆弧使视觉重心对齐文本，左右顶端自带分割区域直接用 accentColor
                 val armW = 3.2.dp.toPx()
                 drawArc(
                     color = tint,
@@ -880,7 +969,7 @@ private fun MetricGlyph(
                     style = Stroke(width = armW, cap = StrokeCap.Butt)
                 )
                 drawArc(
-                    color = RedPointer,
+                    color = accentColor,
                     startAngle = 180f,
                     sweepAngle = 32f,
                     useCenter = false,
@@ -889,7 +978,7 @@ private fun MetricGlyph(
                     style = Stroke(width = armW, cap = StrokeCap.Butt)
                 )
                 drawArc(
-                    color = RedPointer,
+                    color = accentColor,
                     startAngle = -32f,
                     sweepAngle = 32f,
                     useCenter = false,
@@ -962,6 +1051,7 @@ private fun MetricGlyph(
  *
  * @param glyphType 指标图标类型
  * @param iconColor 图标颜色
+ * @param accentColor 磁铁两极高亮色
  * @param label 指标名称
  * @param value 格式化后的主数值文本
  * @param unit 单位文本
@@ -970,12 +1060,14 @@ private fun MetricGlyph(
  * @param ratio 0..1 归一化比例，用于计算进度条点亮段数
  * @param barColor 进度条点亮段颜色
  * @param hasBar 是否显示底部 8 段横向分段条
+ * @param palette 当前深浅色主题调色板
  * @param modifier 卡片布局修饰符
  */
 @Composable
 private fun MetricTile(
     glyphType: MetricGlyphType,
     iconColor: Color,
+    accentColor: Color,
     label: String,
     value: String,
     unit: String,
@@ -984,6 +1076,7 @@ private fun MetricTile(
     ratio: Float,
     barColor: Color,
     hasBar: Boolean,
+    palette: SightlinePalette,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -1002,8 +1095,8 @@ private fun MetricTile(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(PanelBg)
-            .border(1.dp, PanelBorder, RoundedCornerShape(14.dp))
+            .background(palette.panelBg)
+            .border(1.dp, palette.panelBorder, RoundedCornerShape(14.dp))
             .padding(horizontal = padTileH, vertical = padTileV),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -1012,6 +1105,7 @@ private fun MetricTile(
             MetricGlyph(
                 type = glyphType,
                 tint = iconColor,
+                accentColor = accentColor,
                 modifier = Modifier
                     .size(15.dp)
                     .align(Alignment.CenterVertically)
@@ -1019,7 +1113,7 @@ private fun MetricTile(
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = label,
-                color = InkSecondary,
+                color = palette.inkSecondary,
                 fontSize = spLabel,
                 maxLines = 1,
                 modifier = Modifier.align(Alignment.CenterVertically)
@@ -1028,13 +1122,18 @@ private fun MetricTile(
 
         // 中部 [Row]：20sp 加粗主数值 + 3dp 间距 + 11sp 单位文本
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = value, color = InkPrimary, fontSize = spValue, fontWeight = FontWeight.Bold)
+            Text(
+                text = value,
+                color = palette.inkPrimary,
+                fontSize = spValue,
+                fontWeight = FontWeight.Bold
+            )
             Spacer(modifier = Modifier.width(3.dp))
-            Text(text = unit, color = InkSecondary, fontSize = spUnit)
+            Text(text = unit, color = palette.inkSecondary, fontSize = spUnit)
         }
 
         // 可选分段进度条：repeat(8) 生成 8 个等宽小方块（每个用 Box + weight(1f) 均分一行宽度），
-        // index < litBars 时显示高亮 barColor，否则显示 10% 透明白色底槽
+        // index < litBars 时显示高亮 barColor，否则显示底槽色
         if (hasBar) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1046,7 +1145,7 @@ private fun MetricTile(
                             .weight(1f)
                             .height(4.dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(if (index < litBars) barColor else Color.White.copy(alpha = 0.10f))
+                            .background(if (index < litBars) barColor else palette.barTrack)
                     )
                 }
             }
@@ -1065,6 +1164,7 @@ private fun MetricTile(
 
 // 放在文件底部
 @Preview(
+    name = "Dark",
     showBackground = true,
     widthDp = 390,
     heightDp = 844,
@@ -1072,6 +1172,20 @@ private fun MetricTile(
     showSystemUi = false
 )
 @Composable
-private fun FengShuiScreenPreview() {
+private fun FengShuiScreenDarkPreview() {
+    FengShuiScreen(data = CompassData())
+}
+
+@Preview(
+    name = "Light",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_NO,
+    widthDp = 390,
+    heightDp = 844,
+    device = "spec:width=1080px,height=2340px,dpi=440",
+    showSystemUi = false
+)
+@Composable
+private fun FengShuiScreenLightPreview() {
     FengShuiScreen(data = CompassData())
 }
