@@ -42,6 +42,9 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.zsp.today.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
@@ -74,7 +77,7 @@ class FengShuiCompassActivity : AppCompatActivity() {
         composeView.setContent {
             // 订阅并获取实时变化的罗盘与环境传感器数据快照
             val compassData = rememberLiveCompassData()
-            // 渲染风水罗盘主界面，传入实时数据与点击设置/返回按钮时的回调（当前关闭 Activity）
+            // 渲染风水罗盘主界面，传入实时数据与点击设置 / 返回按钮时的回调（当前关闭 Activity）
             FengShuiScreen(
                 data = compassData
             )
@@ -113,10 +116,12 @@ private fun Context.legacyDisplayRotation(): Int {
 private fun rememberLiveCompassData(): CompassData {
     // 获取当前 Compose 组合环境对应的 Android Context
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     // 保存罗盘与环境传感器数据状态，初始值为 CompassData 默认值；通过 copy(...) 更新会触发重组
     var data by remember { mutableStateOf(CompassData()) }
     // 标记是否已收到有效的环境温度传感器读数，收到后不再被电池温度覆盖
     var hasAmbientTemp by remember { mutableStateOf(false) }
+    val latestHasAmbientTemp by rememberUpdatedState(hasAmbientTemp)
     // 保存麦克风录音权限状态，初始根据当前 Context 检查 RECORD_AUDIO 是否已授权
     var hasAudioPermission by remember {
         mutableStateOf(
@@ -144,6 +149,8 @@ private fun rememberLiveCompassData(): CompassData {
 
     // 缓存最近一次有效定位坐标，用于精准计算真实地理位置磁偏角（避免误用赤道 0,0 坐标）
     var latestLocation by remember { mutableStateOf<Location?>(null) }
+    // 标记是否已获取到有效定位海拔，避免气压推算海拔在定位海拔可用时反复覆盖
+    val hasLocationAltitudeState by rememberUpdatedState(latestLocation?.hasAltitude() == true)
     // 通过 rememberUpdatedState 持有最新磁偏角，避免定位刷新导致传感器监听反复反注册/重注册而产生微晃
     val latestDeclinationDeg by rememberUpdatedState(
         newValue = latestLocation?.let { loc ->
@@ -176,6 +183,38 @@ private fun rememberLiveCompassData(): CompassData {
             ) == PackageManager.PERMISSION_GRANTED
     }
 
+    // 回到前台时同步权限状态，处理用户在系统设置中变更权限的情况
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val audioGranted = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+                if (audioGranted != hasAudioPermission) {
+                    hasAudioPermission = audioGranted
+                }
+
+                val fineGranted = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                if (fineGranted != hasFineLocationPermission) {
+                    hasFineLocationPermission = fineGranted
+                }
+
+                val coarseGranted = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                if (coarseGranted != hasCoarseLocationPermission) {
+                    hasCoarseLocationPermission = coarseGranted
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     // 首次进入组合（key 为 Unit）时，若尚未获得录音权限则自动发起权限申请
     LaunchedEffect(Unit) {
         if (!hasAudioPermission) {
@@ -192,10 +231,10 @@ private fun rememberLiveCompassData(): CompassData {
     }
 
     // 监听电池温度广播，作为设备温度的实时来源（多数机型无独立环境温度传感器或读数恒定）
-    DisposableEffect(context, hasAmbientTemp) {
+    DisposableEffect(context) {
         val batteryReceiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
-                if (hasAmbientTemp) return
+                if (latestHasAmbientTemp) return
                 val rawTemp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
                     ?: Int.MIN_VALUE
                 if (rawTemp != Int.MIN_VALUE && rawTemp > -1000) {
@@ -295,10 +334,8 @@ private fun rememberLiveCompassData(): CompassData {
         }
     }
 
-    // 管理 Android 硬件传感器的注册与注销生命周期：仅随 context 与定位权限变化重建，避免位置更新时重置滤波器导致晃动
-    DisposableEffect(
-        context, hasFineLocationPermission, hasCoarseLocationPermission
-    ) {
+    // 管理 Android 硬件传感器的注册与注销生命周期：仅随 context 变化重建，避免位置更新时重置滤波器导致晃动
+    DisposableEffect(context) {
         // 获取系统传感器服务
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         // 旋转矢量传感器（用于计算方位角与设备倾斜角）
@@ -330,21 +367,6 @@ private fun rememberLiveCompassData(): CompassData {
         var lastUpdateMs = 0L
         // 标记当前设备是否至少注册成功了一个目标传感器
         var anyAvailable = false
-        // 标记是否已通过定位获取到海拔，避免气压值在有定位海拔时覆盖定位海拔
-        var hasLocationAltitude = latestLocation?.hasAltitude() == true
-        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-        if (!hasLocationAltitude && (hasFineLocationPermission || hasCoarseLocationPermission)) {
-            listOfNotNull(
-                LocationManager.GPS_PROVIDER.takeIf { hasFineLocationPermission },
-                LocationManager.NETWORK_PROVIDER
-            ).forEach { provider ->
-                val lastLoc =
-                    runCatching { locationManager?.getLastKnownLocation(provider) }.getOrNull()
-                if (lastLoc != null && lastLoc.hasAltitude()) {
-                    hasLocationAltitude = true
-                }
-            }
-        }
 
         // 获取当前窗口/屏幕旋转角度常量（Surface.ROTATION_0 / 90 / 180 / 270）
         fun currentDisplayRotation(): Int {
@@ -466,7 +488,7 @@ private fun rememberLiveCompassData(): CompassData {
 
                     Sensor.TYPE_PRESSURE -> {
                         // 若尚未拿到定位海拔，则根据标准大气压与当前气压值推算参考海拔高度（m）
-                        if (!hasLocationAltitude && event.values[0] > 0f) {
+                        if (!hasLocationAltitudeState && event.values[0] > 0f) {
                             val alt = SensorManager.getAltitude(
                                 SensorManager.PRESSURE_STANDARD_ATMOSPHERE, event.values[0]
                             )
@@ -555,6 +577,7 @@ private fun rememberLiveCompassData(): CompassData {
             // 声明 PCM 采样数据缓冲区
             val buf = ShortArray(minBuf)
             var lastDbUpdateMs = 0L
+            var lastReportedDb = Float.NaN
             try {
                 // 开始麦克风录音采集
                 recorder.startRecording()
@@ -575,20 +598,21 @@ private fun rememberLiveCompassData(): CompassData {
                         // 保留一位小数
                         val roundedDb = (round(db * 10.0) / 10.0).toFloat()
                         val elapsedMs = SystemClock.elapsedRealtime()
+                        val changedEnough =
+                            lastReportedDb.isNaN() || abs(roundedDb - lastReportedDb) >= 0.4f
                         // 对分贝变化做节流与阈值过滤，降低高频音频帧带来的主线程重组开销
-                        if (abs(roundedDb - data.soundDb) >= 0.4f && elapsedMs - lastDbUpdateMs >= 150L) {
+                        if (changedEnough && elapsedMs - lastDbUpdateMs >= 150L) {
                             lastDbUpdateMs = elapsedMs
+                            lastReportedDb = roundedDb
                             // 切回主线程更新 Compose 状态，驱动 UI 刷新声音分贝显示
                             withContext(Dispatchers.Main) {
-                                if (roundedDb != data.soundDb) {
-                                    data = data.copy(soundDb = roundedDb)
-                                }
+                                data = data.copy(soundDb = roundedDb)
                             }
                         }
                     }
                 }
             } finally {
-                // 无论正常结束还是协程取消/异常退出，都安全停止并释放 AudioRecord 硬件资源
+                // 无论正常结束还是协程取消 / 异常退出，都安全停止并释放 AudioRecord 硬件资源
                 runCatching { recorder.stop() }
                 recorder.release()
             }

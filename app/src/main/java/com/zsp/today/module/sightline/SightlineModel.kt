@@ -102,31 +102,33 @@ fun resolveBaguaSector(rawAzimuth: Float): BaguaSector {
 }*/
 
 fun calculateDirectionSummary(rawAzimuth: Float): DirectionSummary {
-    val deg = normalizeAzimuthDeg(rawAzimuth).roundToInt() % 360
+    val norm = normalizeAzimuthDeg(rawAzimuth)
+    val deg = norm.roundToInt() % 360
 
+    // 四正与四隅采用带容差的连续角度区间判定，避免浮点 / 取整边界抖动
     val directionText = when {
-        deg !in 6..<355 -> "正北 ${deg}°"
-        deg < 45 -> "北偏东 ${deg}°"
-        deg == 45 -> "东北 45°"
-        deg < 85 -> "东偏北 ${90 - deg}°"
-        deg in 85..95 -> "正东 ${deg}°"
-        deg < 135 -> "东偏南 ${deg - 90}°"
-        deg == 135 -> "东南 135°"
-        deg < 175 -> "南偏东 ${180 - deg}°"
-        deg in 175..185 -> "正南 ${deg}°"
-        deg < 225 -> "南偏西 ${deg - 180}°"
-        deg == 225 -> "西南 225°"
-        deg < 265 -> "西偏南 ${270 - deg}°"
-        deg in 265..275 -> "正西 ${deg}°"
-        deg < 315 -> "西偏北 ${315 - deg}°"
-        deg == 315 -> "西北 315°"
-        else -> "北偏西 ${360 - deg}°"
+        norm !in 5.5f..<354.5f -> "正北 ${deg}°"
+        norm in 43f..47f -> "东北 ${deg}°"
+        norm < 43f -> "北偏东 ${deg}°"
+        norm < 84.5f -> "东偏北 ${(90f - norm).roundToInt().coerceAtLeast(1)}°"
+        norm in 84.5f..95.5f -> "正东 ${deg}°"
+        norm < 133f -> "东偏南 ${(norm - 90f).roundToInt().coerceAtLeast(1)}°"
+        norm in 133f..137f -> "东南 ${deg}°"
+        norm < 174.5f -> "南偏东 ${(180f - norm).roundToInt().coerceAtLeast(1)}°"
+        norm in 174.5f..185.5f -> "正南 ${deg}°"
+        norm < 223f -> "南偏西 ${(norm - 180f).roundToInt().coerceAtLeast(1)}°"
+        norm in 223f..227f -> "西南 ${deg}°"
+        norm < 264.5f -> "西偏南 ${(270f - norm).roundToInt().coerceAtLeast(1)}°"
+        norm in 264.5f..275.5f -> "正西 ${deg}°"
+        norm < 313f -> "西偏北 ${(315f - norm).roundToInt().coerceAtLeast(1)}°"
+        norm in 313f..317f -> "西北 ${deg}°"
+        else -> "北偏西 ${(360f - norm).roundToInt().coerceAtLeast(1)}°"
     }
 
     val sittingAndFacing = when {
-        deg !in 45..<315 -> "坐北朝南"
-        deg < 135 -> "坐东朝西"
-        deg < 225 -> "坐南朝北"
+        norm !in 45f..<315f -> "坐北朝南"
+        norm < 135f -> "坐东朝西"
+        norm < 225f -> "坐南朝北"
         else -> "坐西朝东"
     }
 

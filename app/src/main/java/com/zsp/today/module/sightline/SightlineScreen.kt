@@ -926,8 +926,6 @@ private fun MetricsGridSection(
                     unit = "°",
                     status = tiltLabel,
                     statusColor = palette.greenOk,
-                    ratio = 0.5f,
-                    barColor = palette.greenOk,
                     hasBar = false,
                     palette = palette,
                     modifier = Modifier.size(tileSize)
@@ -941,8 +939,6 @@ private fun MetricsGridSection(
                     unit = "m",
                     status = "参考值",
                     statusColor = palette.inkSecondary,
-                    ratio = 0.4f,
-                    barColor = palette.inkSecondary,
                     hasBar = false,
                     palette = palette,
                     modifier = Modifier.size(tileSize)
@@ -956,8 +952,6 @@ private fun MetricsGridSection(
                     unit = "℃",
                     status = tempLabel,
                     statusColor = palette.greenOk,
-                    ratio = 0.6f,
-                    barColor = palette.amberLight,
                     hasBar = false,
                     palette = palette,
                     modifier = Modifier.size(tileSize)
@@ -1103,11 +1097,11 @@ private fun MetricTile(
     unit: String,
     status: String,
     statusColor: Color,
-    ratio: Float,
-    barColor: Color,
     hasBar: Boolean,
     palette: SightlinePalette,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    ratio: Float = 0f,
+    barColor: Color = Color.Transparent
 ) {
     val density = LocalDensity.current
     val spLabel = with(density) { dimensionResource(R.dimen.sp_11).toSp() }
@@ -1211,4 +1205,18 @@ private fun FengShuiScreenDarkPreview() {
 @Composable
 private fun FengShuiScreenLightPreview() {
     FengShuiScreen(data = CompassData())
+}
+
+@Preview(
+    name = "CompactLargeFont",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+    widthDp = 360,
+    heightDp = 640,
+    fontScale = 1.25f,
+    showSystemUi = false
+)
+@Composable
+private fun FengShuiScreenCompactLargeFontPreview() {
+    FengShuiScreen(data = CompassData(azimuth = 45f))
 }
