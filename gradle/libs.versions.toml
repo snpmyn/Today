@@ -19,7 +19,9 @@ material = "1.14.0"
 constraintlayout = "2.2.2"
 coreKtx = "1.19.1"
 eventbus = "3.3.1"
-material3 = "1.5.0"
+composeUi = "1.10.2"
+composeAnimation = "1.10.2"
+material3 = "1.4.0"
 palette = "1.1.0"
 preference = "1.2.1"
 retrofit = "3.0.0"
@@ -35,8 +37,8 @@ rxandroid = "1.2.1"
 glide = "5.0.10"
 lottie = "6.7.1"
 jxl = "2.6.12"
-uiToolingPreview = "1.13.0"
-uiTooling = "1.13.0"
+uiToolingPreview = "1.10.2"
+uiTooling = "1.10.2"
 uyumao = "1.1.4"
 workRuntime = "2.12.0"
 mpac = "v3.1.0"
@@ -69,8 +71,9 @@ location = { module = "com.amap.api:location", version.ref = "location" }
 lunar = { module = "cn.6tail:lunar", version.ref = "lunar" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 eventbus = { group = "org.greenrobot", name = "eventbus", version.ref = "eventbus" }
+animation = { module = "androidx.compose.animation:animation", version.ref = "composeAnimation" }
 material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
 palette = { module = "androidx.palette:palette", version.ref = "palette" }
 preference = { module = "androidx.preference:preference", version.ref = "preference" }
@@ -86,7 +89,7 @@ rxandroid = { group = "io.reactivex", name = "rxandroid", version.ref = "rxandro
 glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "glide" }
 lottie = { group = "com.airbnb.android", name = "lottie", version.ref = "lottie" }
 jxl = { group = "net.sourceforge.jexcelapi", name = "jxl", version.ref = "jxl" }
-ui = { module = "androidx.compose.ui:ui", version.ref = "uiToolingPreview" }
+ui = { module = "androidx.compose.ui:ui", version.ref = "composeUi" }
 ui-tooling = { module = "androidx.compose.ui:ui-tooling", version.ref = "uiTooling" }
 ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview", version.ref = "uiToolingPreview" }
 uyumao = { module = "com.umeng.umsdk:uyumao", version.ref = "uyumao" }
