@@ -183,7 +183,7 @@ fun FengShuiScreen(
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.Top
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -199,6 +199,8 @@ fun FengShuiScreen(
                 )
             }
 
+            Spacer(modifier = Modifier.height(8.dp))
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -209,6 +211,8 @@ fun FengShuiScreen(
                     azimuth = data.azimuth, palette = palette
                 )
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             Box(
                 modifier = Modifier
