@@ -22,6 +22,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.SystemClock
 import android.view.Surface
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
@@ -138,6 +140,17 @@ private fun rememberLiveCompassData(): CompassData {
 
     // 缓存最近一次有效定位坐标，用于精准计算真实地理位置磁偏角（避免误用赤道 0,0 坐标）
     var latestLocation by remember { mutableStateOf<Location?>(null) }
+    // 通过 rememberUpdatedState 持有最新磁偏角，避免定位刷新导致传感器监听反复反注册/重注册而产生微晃
+    val latestDeclinationDeg by rememberUpdatedState(
+        newValue = latestLocation?.let { loc ->
+            GeomagneticField(
+                loc.latitude.toFloat(),
+                loc.longitude.toFloat(),
+                if (loc.hasAltitude()) loc.altitude.toFloat() else data.altitudeMeters.toFloat(),
+                System.currentTimeMillis()
+            ).declination
+        }
+    )
 
     // 注册运行时权限请求启动器，当用户处理授权弹窗后更新 hasAudioPermission 状态
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -279,9 +292,9 @@ private fun rememberLiveCompassData(): CompassData {
         }
     }
 
-    // 管理 Android 硬件传感器的注册与注销生命周期：随 context 变化重建，离开组合或销毁时执行 onDispose 反注册
+    // 管理 Android 硬件传感器的注册与注销生命周期：仅随 context 与定位权限变化重建，避免位置更新时重置滤波器导致晃动
     DisposableEffect(
-        context, hasFineLocationPermission, hasCoarseLocationPermission, latestLocation
+        context, hasFineLocationPermission, hasCoarseLocationPermission
     ) {
         // 获取系统传感器服务
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -302,12 +315,14 @@ private fun rememberLiveCompassData(): CompassData {
         val remappedRotMatrix = FloatArray(9)
         // 姿态欧拉角缓冲区：[0]=方位角(azimuth)，[1]=俯仰角(pitch)，[2]=横滚角(roll)，单位均为弧度
         val orientation = FloatArray(3)
-        // 缓存最近一次三轴磁场传感器原始读数（μT），用于判断是否已收到磁场数据
-        var latestMagField = FloatArray(3)
+        // 标记是否已收到有效三轴磁场传感器读数
+        var hasMagSample = false
         // 标记方位角平滑滤波器是否已完成首次初始化
         var hasFilteredAzimuth = false
         // 平滑后的方位角（0..360°），用于减轻传感器抖动
         var smoothedAzimuth = 0f
+        // 静止锁定锚点角度，用于过滤静止状态下底噪引起的持续微晃
+        var anchorAzimuth = 0f
         // 记录上一次更新方位角/倾斜角的时间戳（毫秒），用于节流 UI 更新频率
         var lastUpdateMs = 0L
         // 标记当前设备是否至少注册成功了一个目标传感器
@@ -328,16 +343,6 @@ private fun rememberLiveCompassData(): CompassData {
             }
         }
 
-        // 基于真实经纬度预计算磁偏角（仅当存在有效定位坐标时生效，避免误用 0,0 坐标）
-        val cachedDeclinationDeg: Float? = latestLocation?.let { loc ->
-            GeomagneticField(
-                loc.latitude.toFloat(),
-                loc.longitude.toFloat(),
-                if (loc.hasAltitude()) loc.altitude.toFloat() else data.altitudeMeters.toFloat(),
-                System.currentTimeMillis()
-            ).declination
-        }
-
         // 获取当前窗口/屏幕旋转角度常量（Surface.ROTATION_0 / 90 / 180 / 270）
         fun currentDisplayRotation(): Int {
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -350,11 +355,14 @@ private fun rememberLiveCompassData(): CompassData {
         // 将任意角度归一化到 [0f, 360f) 区间
         fun normalizeDeg(deg: Float): Float = normalizeAzimuthDeg(deg)
 
+        // 计算两点间的最短有向角差（-180f..180f）
+        fun shortestAngleDiff(fromDeg: Float, toDeg: Float): Float {
+            return ((toDeg - fromDeg + 540f) % 360f) - 180f
+        }
+
         // 沿着最短圆弧路径对角度做指数平滑滤波，避免跨越 0°/360° 边界时发生跳变
         fun smoothAngle(prev: Float, target: Float, alpha: Float): Float {
-            var diff = target - prev
-            if (diff > 180f) diff -= 360f
-            if (diff < -180f) diff += 360f
+            val diff = shortestAngleDiff(prev, target)
             return normalizeDeg(prev + diff * alpha)
         }
 
@@ -384,17 +392,32 @@ private fun rememberLiveCompassData(): CompassData {
                         // 将弧度方位角转换为归一化后的 0..360° 角度值（正北为 0°/360°）
                         var deg = normalizeDeg(Math.toDegrees(orientation[0].toDouble()).toFloat())
                         // 若已接收到磁场传感器读数且存在真实定位磁偏角，则叠加真实磁偏角补偿
-                        if (cachedDeclinationDeg != null && (latestMagField[0] != 0f || latestMagField[1] != 0f || latestMagField[2] != 0f)) {
-                            deg = normalizeDeg(deg + cachedDeclinationDeg)
+                        val decl = latestDeclinationDeg
+                        if (decl != null && hasMagSample) {
+                            deg = normalizeDeg(deg + decl)
                         }
-                        // 对方位角执行自适应平滑滤波：转动幅度大时响应更快（alpha=0.48），微动时更稳（alpha=0.20）
+                        // 对方位角执行自适应平滑与静止死区抑制：静止微噪不推进锚点，转动时按幅度平滑跟手
                         if (!hasFilteredAzimuth) {
                             smoothedAzimuth = deg
+                            anchorAzimuth = deg
                             hasFilteredAzimuth = true
                         } else {
-                            val delta = abs(((deg - smoothedAzimuth + 540f) % 360f) - 180f)
-                            val alpha = if (delta > 25f) 0.48f else 0.20f
-                            smoothedAzimuth = smoothAngle(smoothedAzimuth, deg, alpha)
+                            val anchorDelta = abs(shortestAngleDiff(anchorAzimuth, deg))
+                            val stepDelta = abs(shortestAngleDiff(smoothedAzimuth, deg))
+                            if (anchorDelta < 0.40f && stepDelta < 0.35f) {
+                                // 静止或极微弱底噪区间：保持锚点锁定，仅做极弱收敛防止长时间漂移
+                                smoothedAzimuth = smoothAngle(smoothedAzimuth, anchorAzimuth, 0.04f)
+                            } else {
+                                if (anchorDelta >= 0.40f) {
+                                    anchorAzimuth = deg
+                                }
+                                val alpha = when {
+                                    stepDelta > 25f -> 0.45f
+                                    stepDelta > 4f -> 0.24f
+                                    else -> 0.12f
+                                }
+                                smoothedAzimuth = smoothAngle(smoothedAzimuth, deg, alpha)
+                            }
                         }
                         // 俯仰角转换为角度
                         val pitch = Math.toDegrees(orientation[1].toDouble()).toFloat()
@@ -405,7 +428,8 @@ private fun rememberLiveCompassData(): CompassData {
                         val roundedTilt = round(tilt * 10f) / 10f
                         // 节流控制：距离上次更新至少间隔约 16ms（约 60fps），兼顾丝滑度与重组开销
                         if (now - lastUpdateMs >= 16L) {
-                            val azChanged = abs(smoothedAzimuth - data.azimuth) >= 0.08f
+                            val azChanged =
+                                abs(shortestAngleDiff(data.azimuth, smoothedAzimuth)) >= 0.25f
                             val tiltChanged = roundedTilt != data.tiltAngle
                             if (azChanged || tiltChanged) {
                                 lastUpdateMs = now
@@ -417,8 +441,8 @@ private fun rememberLiveCompassData(): CompassData {
                     }
 
                     Sensor.TYPE_MAGNETIC_FIELD -> {
-                        // 保存最新三轴磁场向量副本
-                        latestMagField = event.values.clone()
+                        // 标记已收到有效三轴磁场数据
+                        hasMagSample = true
                         // 计算三轴磁场分量（x, y, z）的模长（合磁场强度，单位 μT）并保留一位小数
                         val mag = sqrt(
                             event.values[0] * event.values[0] + event.values[1] * event.values[1] + event.values[2] * event.values[2]
@@ -527,6 +551,7 @@ private fun rememberLiveCompassData(): CompassData {
 
             // 声明 PCM 采样数据缓冲区
             val buf = ShortArray(minBuf)
+            var lastDbUpdateMs = 0L
             try {
                 // 开始麦克风录音采集
                 recorder.startRecording()
@@ -546,10 +571,15 @@ private fun rememberLiveCompassData(): CompassData {
                         val db = (20.0 * log10(rms / 32768.0) + 90.0).coerceIn(20.0, 110.0)
                         // 保留一位小数
                         val roundedDb = (round(db * 10.0) / 10.0).toFloat()
-                        // 切回主线程更新 Compose 状态，驱动 UI 刷新声音分贝显示
-                        withContext(Dispatchers.Main) {
-                            if (roundedDb != data.soundDb) {
-                                data = data.copy(soundDb = roundedDb)
+                        val elapsedMs = SystemClock.elapsedRealtime()
+                        // 对分贝变化做节流与阈值过滤，降低高频音频帧带来的主线程重组开销
+                        if (abs(roundedDb - data.soundDb) >= 0.4f && elapsedMs - lastDbUpdateMs >= 150L) {
+                            lastDbUpdateMs = elapsedMs
+                            // 切回主线程更新 Compose 状态，驱动 UI 刷新声音分贝显示
+                            withContext(Dispatchers.Main) {
+                                if (roundedDb != data.soundDb) {
+                                    data = data.copy(soundDb = roundedDb)
+                                }
                             }
                         }
                     }

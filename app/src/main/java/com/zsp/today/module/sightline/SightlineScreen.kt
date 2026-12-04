@@ -167,10 +167,10 @@ private fun CompassWheelSection(
     azimuth: Float, modifier: Modifier = Modifier
 ) {
     // [animateFloatAsState] 状态动画用法：监听 targetValue（-azimuth）的变化，自动按阻尼弹簧参数平滑过渡成当前浮点值。
-    // 传入 -azimuth 是为了让表盘逆时针旋转，从而让盘面上的“北”始终指向真实北向。
+    // 传入 -azimuth 是为了让表盘逆时针旋转，从而让盘面上的“北”始终指向真实北向；阻尼接近 1.0 可抑制静止底噪引起的微摆。
     val rotationAngle by animateFloatAsState(
         targetValue = -azimuth, animationSpec = spring(
-            dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow
+            dampingRatio = 0.98f, stiffness = Spring.StiffnessLow
         ), label = "wheel_angle"
     )
     // [rememberTextMeasurer] 用法：在 Canvas 中调用 drawText 前先测量文字宽高（px），以便把文字中心精确对齐圆环坐标。
@@ -189,7 +189,7 @@ private fun CompassWheelSection(
     // 30° 间隔的非四正角度数字列表
     val degreeTicks = remember { listOf(30, 60, 120, 150, 210, 240, 300, 330) }
 
-    // 预测量四正字、角度数字文本布局，避免每帧高频测量造成额外开销
+    // 预测量四正字、角度数字与八卦卦名文本布局，避免每帧高频测量造成额外开销
     val cardinalLayouts = remember(textMeasurer) {
         cardinalLabels.mapValues { (_, pair) ->
             val (charText, charColor) = pair
@@ -207,6 +207,24 @@ private fun CompassWheelSection(
                     color = GoldLight.copy(alpha = 0.88f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
+                )
+            )
+        }
+    }
+    val baguaNormalLayouts = remember(textMeasurer) {
+        BaguaSectors.associate { sector ->
+            sector.name to textMeasurer.measure(
+                text = sector.name, style = TextStyle(
+                    color = GoldMain, fontSize = 14.sp, fontWeight = FontWeight.Bold
+                )
+            )
+        }
+    }
+    val baguaHighlightLayouts = remember(textMeasurer) {
+        BaguaSectors.associate { sector ->
+            sector.name to textMeasurer.measure(
+                text = sector.name, style = TextStyle(
+                    color = GoldLight, fontSize = 14.sp, fontWeight = FontWeight.Bold
                 )
             )
         }
@@ -263,8 +281,11 @@ private fun CompassWheelSection(
                 val labelRingCenterR = radius * 0.830f
                 // 卦象环向内部扩张（0.755R .. 0.450R），径向中心在 0.6025R
                 val guaRingCenterR = radius * 0.6025f
+                // 内二圈（倒数第二个圆）与内一圈（最内部的圆）
+                val innerTwoR = radius * 0.450f
+                val innerOneR = radius * 0.330f
 
-                // 各同心环边界线（从外到内依次为：文字环外沿 0.905R、文字环内沿/卦象环外沿 0.755R、卦象环内沿 0.450R、中心内圈 0.330R）
+                // 各同心环边界线（从外到内依次为：文字环外沿 0.905R、文字环内沿/卦象环外沿 0.755R、内二圈 0.450R、内一圈 0.330R）
                 drawCircle(
                     color = GoldMain.copy(alpha = 0.42f),
                     radius = radius * 0.905f,
@@ -279,13 +300,13 @@ private fun CompassWheelSection(
                 )
                 drawCircle(
                     color = GoldMain.copy(alpha = 0.68f),
-                    radius = radius * 0.450f,
+                    radius = innerTwoR,
                     center = center,
                     style = Stroke(width = 1.4.dp.toPx())
                 )
                 drawCircle(
                     color = GoldMain.copy(alpha = 0.35f),
-                    radius = radius * 0.330f,
+                    radius = innerOneR,
                     center = center,
                     style = Stroke(width = 1.dp.toPx())
                 )
@@ -347,11 +368,11 @@ private fun CompassWheelSection(
                     val isHighlighted = sector.name == activeSector.name
                     val boundaryDeg = sector.centerAngle - 22.5f
                     val boundaryRad = Math.toRadians((boundaryDeg - 90).toDouble())
-                    // 绘制当前扇区逆时针侧的径向分隔线（横跨卦象环 0.450R .. 0.755R）
+                    // 绘制当前扇区逆时针侧的径向分隔线（横跨卦象环 innerTwoR .. 0.755R）
                     drawLine(
                         color = GoldMain.copy(alpha = 0.62f), start = Offset(
-                            center.x + cos(boundaryRad).toFloat() * radius * 0.450f,
-                            center.y + sin(boundaryRad).toFloat() * radius * 0.450f
+                            center.x + cos(boundaryRad).toFloat() * innerTwoR,
+                            center.y + sin(boundaryRad).toFloat() * innerTwoR
                         ), end = Offset(
                             center.x + cos(boundaryRad).toFloat() * radius * 0.755f,
                             center.y + sin(boundaryRad).toFloat() * radius * 0.755f
@@ -368,13 +389,11 @@ private fun CompassWheelSection(
                         // 三爻与下方卦名之间的视觉间距
                         val groupGap = 4.dp.toPx()
 
-                        val guaMeasured = textMeasurer.measure(
-                            text = sector.name, style = TextStyle(
-                                color = if (isHighlighted) GoldLight else GoldMain,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
+                        val guaMeasured = if (isHighlighted) {
+                            baguaHighlightLayouts.getValue(sector.name)
+                        } else {
+                            baguaNormalLayouts.getValue(sector.name)
+                        }
                         // 扣除字体行高自带上下留白，使汉字视觉高度与整体居中计算更贴合
                         val textVisualHeight = guaMeasured.size.height.toFloat() * 0.82f
                         val textTopOffset =
@@ -431,10 +450,13 @@ private fun CompassWheelSection(
             }
         }
 
-        // 第三层 [Canvas]（中心固定双色指针与轴心）：不随盘面旋转，始终位于屏幕正中基准线
+        // 第三层 [Canvas]（中心固定双色指针与轴心）：不随盘面旋转，箭头长度严格居中于内一圈（0.330R）与内二圈（0.450R）之间
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
-            val needleLen = size.minDimension * 0.26f
+            val innerOneR = radius * 0.330f
+            val innerTwoR = radius * 0.450f
+            val needleLen = (innerOneR + innerTwoR) / 2f
             val halfW = 7.dp.toPx()
 
             // [Path] 用法：通过 moveTo 移动到起点、lineTo 连线、close 闭合路径，再调用 drawPath 填充自定义多边形。
