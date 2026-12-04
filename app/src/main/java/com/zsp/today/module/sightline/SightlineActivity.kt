@@ -62,7 +62,7 @@ import kotlin.math.sqrt
  * @date: 2026/12/3 22:40
  * @version: v 1.0
  */
-class FengShuiCompassActivity : AppCompatActivity() {
+class SightlineActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 开启边缘到边缘（Edge-to-Edge）显示，使内容可延伸到状态栏与导航栏区域
