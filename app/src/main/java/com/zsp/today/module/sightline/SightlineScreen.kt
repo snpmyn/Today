@@ -594,7 +594,7 @@ private fun DirectionBannerSection(azimuth: Float) {
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 // 第一行：主方位与高亮角度
                 Row(
@@ -1064,7 +1064,13 @@ private fun MetricTile(
 }
 
 // 放在文件底部
-@Preview(showBackground = true, widthDp = 390, heightDp = 844)
+@Preview(
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    device = "spec:width=1080px,height=2340px,dpi=440",
+    showSystemUi = false
+)
 @Composable
 private fun FengShuiScreenPreview() {
     FengShuiScreen(data = CompassData())
