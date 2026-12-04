@@ -1,4 +1,4 @@
-package com.zsp.today.module.lingfang
+package com.zsp.today.module.sightline
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -41,6 +41,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -994,4 +995,11 @@ private fun StatusFooterSection(
             )
         }
     }
+}
+
+// 放在文件底部
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+private fun FengShuiScreenPreview() {
+    FengShuiScreen(data = CompassData())
 }

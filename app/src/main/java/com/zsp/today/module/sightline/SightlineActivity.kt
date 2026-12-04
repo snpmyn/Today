@@ -1,4 +1,4 @@
-package com.zsp.today.module.lingfang
+package com.zsp.today.module.sightline
 
 import android.Manifest
 import android.content.Context
@@ -43,7 +43,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * @decs:
+ * @decs: 参象页
  * @author: 郑少鹏
  * @date: 2026/12/3 22:40
  * @version: v 1.0
@@ -54,7 +54,7 @@ class FengShuiCompassActivity : AppCompatActivity() {
         // 开启边缘到边缘（Edge-to-Edge）显示，使内容可延伸到状态栏与导航栏区域
         enableEdgeToEdge()
         // 绑定 XML 布局文件，布局中包含用于承载 Compose 界面的 ComposeView（R.id.compose_view）
-        setContentView(R.layout.activity_feng_shui_compass)
+        setContentView(R.layout.activity_sightline)
         // 监听根视图（R.id.main）的系统栏 Insets 变化，并为视图设置系统栏内边距，防止内容被状态栏或导航栏遮挡
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             // 获取状态栏与导航栏对应的系统栏 Insets 尺寸
