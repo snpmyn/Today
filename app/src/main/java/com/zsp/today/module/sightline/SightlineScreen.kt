@@ -175,7 +175,9 @@ private fun CompassWheelSection(
     )
     // [rememberTextMeasurer] 用法：在 Canvas 中调用 drawText 前先测量文字宽高（px），以便把文字中心精确对齐圆环坐标。
     val textMeasurer = rememberTextMeasurer()
-    val activeSector = remember(azimuth) { resolveBaguaSector(azimuth) }
+    // 按整度分桶后再解析当前高亮卦象，减少亚度级高频变化下的重复计算
+    val degBucket = remember(azimuth) { normalizeAzimuthDeg(azimuth).roundToInt() % 360 }
+    val activeSector = remember(degBucket) { resolveBaguaSector(degBucket.toFloat()) }
 
     // [remember] 用法：在 Composable 重组时缓存计算或集合结果，避免每次刷新界面都重新创建 Map。
     val cardinalLabels = remember {
@@ -211,16 +213,7 @@ private fun CompassWheelSection(
             )
         }
     }
-    val baguaNormalLayouts = remember(textMeasurer) {
-        BaguaSectors.associate { sector ->
-            sector.name to textMeasurer.measure(
-                text = sector.name, style = TextStyle(
-                    color = GoldMain, fontSize = 14.sp, fontWeight = FontWeight.Bold
-                )
-            )
-        }
-    }
-    val baguaHighlightLayouts = remember(textMeasurer) {
+    val baguaLayouts = remember(textMeasurer) {
         BaguaSectors.associate { sector ->
             sector.name to textMeasurer.measure(
                 text = sector.name, style = TextStyle(
@@ -389,11 +382,7 @@ private fun CompassWheelSection(
                         // 三爻与下方卦名之间的视觉间距
                         val groupGap = 4.dp.toPx()
 
-                        val guaMeasured = if (isHighlighted) {
-                            baguaHighlightLayouts.getValue(sector.name)
-                        } else {
-                            baguaNormalLayouts.getValue(sector.name)
-                        }
+                        val guaMeasured = baguaLayouts.getValue(sector.name)
                         // 扣除字体行高自带上下留白，使汉字视觉高度与整体居中计算更贴合
                         val textVisualHeight = guaMeasured.size.height.toFloat() * 0.82f
                         val textTopOffset =
@@ -459,6 +448,16 @@ private fun CompassWheelSection(
             val needleLen = (innerOneR + innerTwoR) / 2f
             val halfW = 7.dp.toPx()
 
+            // 纯白下半段指针：整块菱形针体统一填纯白，根部到针尖无灰色
+            val southNeedle = Path().apply {
+                moveTo(center.x, center.y + needleLen)
+                lineTo(center.x + halfW, center.y)
+                lineTo(center.x, center.y)
+                lineTo(center.x - halfW, center.y)
+                close()
+            }
+            drawPath(southNeedle, color = Color.White)
+
             // [Path] 用法：通过 moveTo 移动到起点、lineTo 连线、close 闭合路径，再调用 drawPath 填充自定义多边形。
             // 上半段指北针由右深红面与左浅红高光面拼成立体菱形尖针
             val northNeedle = Path().apply {
@@ -476,23 +475,6 @@ private fun CompassWheelSection(
                 close()
             }
             drawPath(northNeedleHighlight, color = Color(0xFFFF6B6B))
-
-            // 下半段指南针：右侧银灰面与左侧纯白高光面
-            val southNeedle = Path().apply {
-                moveTo(center.x, center.y + needleLen)
-                lineTo(center.x + halfW, center.y)
-                lineTo(center.x, center.y + 4.dp.toPx())
-                close()
-            }
-            drawPath(southNeedle, color = Color(0xFFD8E2E6))
-
-            val southNeedleHighlight = Path().apply {
-                moveTo(center.x, center.y + needleLen)
-                lineTo(center.x, center.y + 4.dp.toPx())
-                lineTo(center.x - halfW, center.y)
-                close()
-            }
-            drawPath(southNeedleHighlight, color = Color(0xFFFFFFFF))
 
             // 中心轴座投影、金属渐变圆盘、外圈描边与深色中心点
             drawCircle(
@@ -617,7 +599,8 @@ private fun DirectionBannerSection(azimuth: Float) {
             ) {
                 // 第一行：主方位与高亮角度
                 Row(
-                    verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
                 ) {
                     Text(
                         text = parts.firstOrNull().orEmpty(),
@@ -628,10 +611,11 @@ private fun DirectionBannerSection(azimuth: Float) {
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (parts.size > 1) {
+                    val angleText = parts.getOrNull(1)
+                    if (!angleText.isNullOrEmpty()) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = parts[1],
+                            text = angleText,
                             color = GoldLight,
                             fontSize = 25.sp,
                             fontWeight = FontWeight.Bold,
@@ -885,27 +869,34 @@ private fun MetricGlyph(
             }
 
             MetricGlyphType.MAGNET -> {
-                // U 形磁铁底部半圆弧（startAngle = 0f, sweepAngle = 180f）与左右两侧磁极臂线段
+                // U 形磁铁主体与自带两端分割区域：上移圆弧使视觉重心对齐文本，左右顶端自带分割区域直接用 RedPointer
+                val armW = 3.2.dp.toPx()
                 drawArc(
                     color = tint,
                     startAngle = 0f,
                     sweepAngle = 180f,
                     useCenter = false,
-                    topLeft = Offset(w * 0.18f, h * 0.18f),
+                    topLeft = Offset(w * 0.18f, h * 0.14f),
                     size = Size(w * 0.64f, h * 0.64f),
-                    style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Butt)
+                    style = Stroke(width = armW, cap = StrokeCap.Butt)
                 )
-                drawLine(
-                    tint,
-                    Offset(w * 0.18f, h * 0.50f),
-                    Offset(w * 0.18f, h * 0.22f),
-                    strokeWidth = 3.2.dp.toPx()
+                drawArc(
+                    color = RedPointer,
+                    startAngle = 180f,
+                    sweepAngle = 32f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.18f, h * 0.14f),
+                    size = Size(w * 0.64f, h * 0.64f),
+                    style = Stroke(width = armW, cap = StrokeCap.Butt)
                 )
-                drawLine(
-                    tint,
-                    Offset(w * 0.82f, h * 0.50f),
-                    Offset(w * 0.82f, h * 0.22f),
-                    strokeWidth = 3.2.dp.toPx()
+                drawArc(
+                    color = RedPointer,
+                    startAngle = -32f,
+                    sweepAngle = 32f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.18f, h * 0.14f),
+                    size = Size(w * 0.64f, h * 0.64f),
+                    style = Stroke(width = armW, cap = StrokeCap.Butt)
                 )
             }
 
@@ -1013,10 +1004,20 @@ private fun MetricTile(
         // 顶部 [Row]：15dp 矢量图标 + 4dp 间距 + 指标名称；maxLines = 1 防止窄卡片下文字折行挤压其他元素
         Row(verticalAlignment = Alignment.CenterVertically) {
             MetricGlyph(
-                type = glyphType, tint = iconColor, modifier = Modifier.size(15.dp)
+                type = glyphType,
+                tint = iconColor,
+                modifier = Modifier
+                    .size(15.dp)
+                    .align(Alignment.CenterVertically)
             )
             Spacer(modifier = Modifier.width(4.dp))
-            Text(text = label, color = InkSecondary, fontSize = 11.sp, maxLines = 1)
+            Text(
+                text = label,
+                color = InkSecondary,
+                fontSize = 11.sp,
+                maxLines = 1,
+                modifier = Modifier.align(Alignment.CenterVertically)
+            )
         }
 
         // 中部 [Row]：20sp 加粗主数值 + 3dp 间距 + 11sp 单位文本
