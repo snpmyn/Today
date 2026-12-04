@@ -1166,6 +1166,7 @@ private fun MetricTile(
 @Preview(
     name = "Dark",
     showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
     widthDp = 390,
     heightDp = 844,
     device = "spec:width=1080px,height=2340px,dpi=440",
