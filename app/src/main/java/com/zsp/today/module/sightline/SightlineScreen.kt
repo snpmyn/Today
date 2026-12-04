@@ -226,8 +226,8 @@ fun FengShuiScreen(
 }
 
 /**
- * 罗盘转盘组件：由外圈双金环、随方位角旋转的表盘图层（1° 细刻度、四正/角度环、自下而上三爻与卦名环）
- * 以及中心固定的立体双色指针与轴座组成。
+ * 罗盘转盘组件：由外圈双金环及金属刻槽修饰、随方位角旋转的表盘图层（1° 细刻度、四正/角度环、自下而上三爻与卦名环）
+ * 以及中心固定的立体双色指针（含轻微投影）与轴座组成。
  *
  * @param azimuth 当前方位角（单位：度，0° 为正北，顺时针递增）
  * @param palette 当前深浅色主题调色板
@@ -352,7 +352,7 @@ private fun CompassWheelSection(
                 val radius = size.minDimension / 2f
                 val center = Offset(size.width / 2f, size.height / 2f)
 
-                // 外环渐变描边
+                // 外环渐变描边 + 外侧高光细边与内侧暗金刻槽
                 drawCircle(
                     brush = Brush.sweepGradient(
                         listOf(
@@ -366,6 +366,18 @@ private fun CompassWheelSection(
                     radius = radius * 0.97f,
                     center = center,
                     style = Stroke(width = 3.2.dp.toPx())
+                )
+                drawCircle(
+                    color = palette.pivotHighlight.copy(alpha = 0.35f),
+                    radius = radius * 0.983f,
+                    center = center,
+                    style = Stroke(width = 0.65.dp.toPx())
+                )
+                drawCircle(
+                    color = palette.goldDark.copy(alpha = 0.65f),
+                    radius = radius * 0.954f,
+                    center = center,
+                    style = Stroke(width = 0.85.dp.toPx())
                 )
                 // 刻度环外侧细金线
                 drawCircle(
@@ -400,6 +412,13 @@ private fun CompassWheelSection(
                     center = center,
                     style = Stroke(width = 0.9.dp.toPx())
                 )
+                // 补充刻度环内缘微光，增强刻度嵌合层次
+                drawCircle(
+                    color = palette.goldLight.copy(alpha = 0.22f),
+                    radius = radius * 0.905f,
+                    center = center,
+                    style = Stroke(width = 0.6.dp.toPx())
+                )
                 drawCircle(
                     color = palette.goldMain.copy(alpha = 0.76f),
                     radius = radius * 0.755f,
@@ -411,6 +430,13 @@ private fun CompassWheelSection(
                     radius = innerTwoR,
                     center = center,
                     style = Stroke(width = 1.4.dp.toPx())
+                )
+                // 补充八卦环内缘柔和微光
+                drawCircle(
+                    color = palette.goldLight.copy(alpha = 0.18f),
+                    radius = innerTwoR * 1.015f,
+                    center = center,
+                    style = Stroke(width = 0.6.dp.toPx())
                 )
                 drawCircle(
                     color = palette.goldMain.copy(alpha = 0.38f),
@@ -494,7 +520,7 @@ private fun CompassWheelSection(
                         val yaoGap = 5.6.dp.toPx()
                         val strokeH = 2.4.dp.toPx()
                         val yaoVisualHeight = 2 * yaoGap + strokeH
-                        val groupGap = 4.dp.toPx()
+                        val groupGap = 4.2.dp.toPx()
 
                         val guaMeasured = baguaLayouts.getValue(sector.name)
                         val textVisualHeight = guaMeasured.size.height.toFloat() * 0.82f
@@ -551,7 +577,7 @@ private fun CompassWheelSection(
             }
         }
 
-        // 第三层：中心固定双色指针与轴座
+        // 第三层：中心固定双色指针、轻微投影与轴座
         Canvas(modifier = Modifier.fillMaxSize()) {
             val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
@@ -559,6 +585,17 @@ private fun CompassWheelSection(
             val innerTwoR = radius * 0.450f
             val needleLen = (innerOneR + innerTwoR) / 2f
             val halfW = 7.2.dp.toPx()
+            val shadowOffset = Offset(0f, 2.2.dp.toPx())
+
+            // 补充磁针轻微投影，增强立体悬空感
+            val fullNeedleShadow = Path().apply {
+                moveTo(center.x + shadowOffset.x, center.y - needleLen + shadowOffset.y)
+                lineTo(center.x + halfW + shadowOffset.x, center.y + shadowOffset.y)
+                lineTo(center.x + shadowOffset.x, center.y + needleLen + shadowOffset.y)
+                lineTo(center.x - halfW + shadowOffset.x, center.y + shadowOffset.y)
+                close()
+            }
+            drawPath(fullNeedleShadow, color = Color.Black.copy(alpha = 0.28f))
 
             // 上半段红针：左右分面体现中脊层次
             val redLeft = Path().apply {
@@ -592,7 +629,12 @@ private fun CompassWheelSection(
             drawPath(whiteLeft, color = palette.whiteNeedle)
             drawPath(whiteRight, color = palette.whiteNeedleShadow)
 
-            // 中心金属黄轴
+            // 中心金属黄轴 + 外缘微光环
+            drawCircle(
+                color = palette.goldLight.copy(alpha = 0.35f),
+                radius = 12.8.dp.toPx(),
+                center = center
+            )
             drawCircle(
                 color = palette.goldLight, radius = 11.dp.toPx(), center = center
             )
