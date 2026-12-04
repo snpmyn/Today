@@ -41,6 +41,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -87,7 +88,7 @@ private enum class MetricGlyphType {
 /**
  * 风水罗盘单屏主界面
  * 采用固定比例纵向拆分（无滚动）
- * 依次承载罗盘转盘、当前朝向横幅以及 2x3 环境数据卡片网格
+ * 依次承载罗盘转盘、当前朝向与卦象横幅以及 2x3 环境数据卡片网格
  *
  * @param modifier 外部传入的修饰符，用于控制根布局尺寸或额外定位。
  * @param data 罗盘与环境传感器聚合数据状态
@@ -96,13 +97,13 @@ private enum class MetricGlyphType {
 fun FengShuiScreen(
     modifier: Modifier = Modifier, data: CompassData = CompassData()
 ) {
-    // [Box] 层叠容器用法：这里是根布局，用来铺满全屏、绘制三段式垂直渐变背景，并设置四周 16dp 内边距。
+    // [Box] 层叠容器用法：这里是根布局，用来铺满全屏、绘制三段式垂直渐变背景，并设置四周内边距。
     // 常用修饰符：fillMaxSize() 占满父级；background(...) 填色或渐变；padding(...) 留出内边距
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(BgTop, BgBottom, BgTop)))
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         // [Column] 垂直线性布局用法：子项按从上到下顺序排列
         // 重点：在 Column 中给子项设置 Modifier.weight(比例) 可按权重分配高度
@@ -110,15 +111,15 @@ fun FengShuiScreen(
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // 罗盘主体区域（约占 48% 高度）：
+            // 罗盘主体区域（约占 43% 高度，适度调大中间方框的同时保留充足罗盘比例）：
             // [BoxWithConstraints] 用法：当子项尺寸需要依赖父级实际分配到的 maxWidth / maxHeight 时使用
             // contentAlignment = Alignment.Center 让内部罗盘在可用空间内居中
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.48f),
+                    .weight(0.43f),
                 contentAlignment = Alignment.Center
             ) {
                 // min(a, b) 取两者较小值：保证在窄屏或扁屏下表盘边长不会超出宽度或高度限制
@@ -129,11 +130,11 @@ fun FengShuiScreen(
                 )
             }
 
-            // 朝向显示横幅（约占 12% 高度）：外层 Box 占 0.12f 高度，内部横幅垂直/水平居中
+            // 朝向与卦象显示横幅（约占 19% 高度）：放大中间方框，承载方位、坐向与精简卦象信息
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.12f),
+                    .weight(0.19f),
                 contentAlignment = Alignment.Center
             ) {
                 DirectionBannerSection(azimuth = data.azimuth)
@@ -165,15 +166,16 @@ fun FengShuiScreen(
 private fun CompassWheelSection(
     azimuth: Float, modifier: Modifier = Modifier
 ) {
-    // [animateFloatAsState] 状态动画用法：监听 targetValue（-azimuth）的变化，自动按 spring 弹簧参数平滑过渡成当前浮点值。
+    // [animateFloatAsState] 状态动画用法：监听 targetValue（-azimuth）的变化，自动按阻尼弹簧参数平滑过渡成当前浮点值。
     // 传入 -azimuth 是为了让表盘逆时针旋转，从而让盘面上的“北”始终指向真实北向。
     val rotationAngle by animateFloatAsState(
         targetValue = -azimuth, animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow
+            dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow
         ), label = "wheel_angle"
     )
     // [rememberTextMeasurer] 用法：在 Canvas 中调用 drawText 前先测量文字宽高（px），以便把文字中心精确对齐圆环坐标。
     val textMeasurer = rememberTextMeasurer()
+    val activeSector = remember(azimuth) { resolveBaguaSector(azimuth) }
 
     // [remember] 用法：在 Composable 重组时缓存计算或集合结果，避免每次刷新界面都重新创建 Map。
     val cardinalLabels = remember {
@@ -186,6 +188,29 @@ private fun CompassWheelSection(
     }
     // 30° 间隔的非四正角度数字列表
     val degreeTicks = remember { listOf(30, 60, 120, 150, 210, 240, 300, 330) }
+
+    // 预测量四正字、角度数字文本布局，避免每帧高频测量造成额外开销
+    val cardinalLayouts = remember(textMeasurer) {
+        cardinalLabels.mapValues { (_, pair) ->
+            val (charText, charColor) = pair
+            textMeasurer.measure(
+                text = charText, style = TextStyle(
+                    color = charColor, fontSize = 13.sp, fontWeight = FontWeight.Bold
+                )
+            )
+        }
+    }
+    val degreeLayouts = remember(textMeasurer) {
+        degreeTicks.associateWith { deg ->
+            textMeasurer.measure(
+                text = deg.toString(), style = TextStyle(
+                    color = GoldLight.copy(alpha = 0.88f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            )
+        }
+    }
 
     // 外层 [Box] 用法：把下面三层 [Canvas] 叠放在同一块正方形区域内，后绘制的图层会覆盖在先绘制的图层上方。
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -293,14 +318,8 @@ private fun CompassWheelSection(
                 }
 
                 // 绘制四正方位字（北、东、南、西）：先绕圆心旋转到对应角度，再将测量后的文字中心对齐 labelRingCenterR
-                cardinalLabels.forEach { (deg, pair) ->
-                    val (charText, charColor) = pair
+                cardinalLayouts.forEach { (deg, measured) ->
                     rotate(degrees = deg.toFloat(), pivot = center) {
-                        val measured = textMeasurer.measure(
-                            text = charText, style = TextStyle(
-                                color = charColor, fontSize = 13.sp, fontWeight = FontWeight.Bold
-                            )
-                        )
                         // drawText 接收的是左上角 topLeft 坐标，因此需减去宽高的一半实现居中
                         drawText(
                             textLayoutResult = measured, topLeft = Offset(
@@ -312,15 +331,8 @@ private fun CompassWheelSection(
                 }
 
                 // 绘制 30° 间隔角度数字，与四正字位于同一环带径向中心 labelRingCenterR
-                degreeTicks.forEach { deg ->
+                degreeLayouts.forEach { (deg, measured) ->
                     rotate(degrees = deg.toFloat(), pivot = center) {
-                        val measured = textMeasurer.measure(
-                            text = deg.toString(), style = TextStyle(
-                                color = GoldLight.copy(alpha = 0.88f),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        )
                         drawText(
                             textLayoutResult = measured, topLeft = Offset(
                                 center.x - measured.size.width / 2f,
@@ -332,6 +344,7 @@ private fun CompassWheelSection(
 
                 // 遍历八个八卦扇区：每个扇区占 45°（中心角前后各 22.5° 为扇区边界）
                 BaguaSectors.forEach { sector ->
+                    val isHighlighted = sector.name == activeSector.name
                     val boundaryDeg = sector.centerAngle - 22.5f
                     val boundaryRad = Math.toRadians((boundaryDeg - 90).toDouble())
                     // 绘制当前扇区逆时针侧的径向分隔线（横跨卦象环 0.450R .. 0.755R）
@@ -357,7 +370,7 @@ private fun CompassWheelSection(
 
                         val guaMeasured = textMeasurer.measure(
                             text = sector.name, style = TextStyle(
-                                color = if (sector.name == "坎") GoldLight else GoldMain,
+                                color = if (isHighlighted) GoldLight else GoldMain,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -374,11 +387,13 @@ private fun CompassWheelSection(
 
                         // 逐爻绘制：isYang == 1 为完整阳爻横线；否则拆分为左右两段并留出 22% 宽度的断开间隙绘制阴爻
                         val firstYaoCenterY = visualTopY + strokeH / 2f
+                        val yaoColor =
+                            if (isHighlighted) GoldLight else GoldMain.copy(alpha = 0.92f)
                         sector.linesFromBottom.forEachIndexed { idx, isYang ->
                             val y = firstYaoCenterY + idx * yaoGap
                             if (isYang == 1) {
                                 drawLine(
-                                    color = GoldLight,
+                                    color = yaoColor,
                                     start = Offset(center.x - yaoWidth / 2f, y),
                                     end = Offset(center.x + yaoWidth / 2f, y),
                                     strokeWidth = strokeH,
@@ -387,14 +402,14 @@ private fun CompassWheelSection(
                             } else {
                                 val breakGap = yaoWidth * 0.22f
                                 drawLine(
-                                    color = GoldLight,
+                                    color = yaoColor,
                                     start = Offset(center.x - yaoWidth / 2f, y),
                                     end = Offset(center.x - breakGap / 2f, y),
                                     strokeWidth = strokeH,
                                     cap = StrokeCap.Square
                                 )
                                 drawLine(
-                                    color = GoldLight,
+                                    color = yaoColor,
                                     start = Offset(center.x + breakGap / 2f, y),
                                     end = Offset(center.x + yaoWidth / 2f, y),
                                     strokeWidth = strokeH,
@@ -484,21 +499,68 @@ private fun CompassWheelSection(
 }
 
 /**
- * 朝向显示横幅组件：左右两侧配装饰箭头，中间胶囊卡片显示主方位信息与副标题说明。
+ * 当前卦象微型三爻图标：按自下而上（初爻到三爻）绘制三根阴/阳短爻。
+ */
+@Composable
+private fun MiniTrigramGlyph(
+    linesFromBottom: IntArray, modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val strokeH = 1.8.dp.toPx()
+        val gap = (h - strokeH) / 2f
+        val startCenterY = h - strokeH / 2f
+
+        linesFromBottom.forEachIndexed { idx, isYang ->
+            val y = startCenterY - idx * gap
+            if (isYang == 1) {
+                drawLine(
+                    color = GoldLight,
+                    start = Offset(0f, y),
+                    end = Offset(w, y),
+                    strokeWidth = strokeH,
+                    cap = StrokeCap.Square
+                )
+            } else {
+                val breakGap = w * 0.24f
+                drawLine(
+                    color = GoldLight,
+                    start = Offset(0f, y),
+                    end = Offset(w / 2f - breakGap / 2f, y),
+                    strokeWidth = strokeH,
+                    cap = StrokeCap.Square
+                )
+                drawLine(
+                    color = GoldLight,
+                    start = Offset(w / 2f + breakGap / 2f, y),
+                    end = Offset(w, y),
+                    strokeWidth = strokeH,
+                    cap = StrokeCap.Square
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 朝向与卦象显示横幅组件：左右两侧配装饰箭头，中间胶囊卡片充分利用调高后的高度
+ * 采用四行纵向排版：第一行主方位与高亮角度，第二行宜忌提示词，第三行微型三爻与卦位五行徽章，第四行坐向与象意短语。
  *
  * @param azimuth 当前方位角（度）
  */
 @Composable
 private fun DirectionBannerSection(azimuth: Float) {
-    // 根据方位角解析主文案（通常为“方位 角度”，如“正北 0°”）与副说明文案
-    val (mainText, subText) = remember(azimuth) { calculateDirectionInfo(azimuth) }
-    val parts = mainText.split(" ")
+    // 按整度分桶缓存方位与卦象摘要，避免亚度级高频抖动导致横幅反复重组
+    val degBucket = remember(azimuth) { normalizeAzimuthDeg(azimuth).roundToInt() % 360 }
+    val summary = remember(degBucket) { calculateDirectionSummary(degBucket.toFloat()) }
+    val parts = summary.directionText.split(" ")
 
     // [Row] 水平线性布局用法：子项按从左到右排列；
-    // fillMaxWidth(0.88f) 让横幅宽度占父级宽度的 88%，留出左右两侧边距；
+    // fillMaxWidth(0.92f) 让横幅宽度占父级宽度的 92%，提升中间方框视觉存在感；
     // verticalAlignment = Alignment.CenterVertically 让子项在水平条内垂直居中。
     Row(
-        modifier = Modifier.fillMaxWidth(0.88f),
+        modifier = Modifier.fillMaxWidth(0.92f),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
@@ -513,46 +575,98 @@ private fun DirectionBannerSection(azimuth: Float) {
         )
 
         // 中间圆角胶囊面板：
-        // 修饰符链有先后顺序：先 clip(RoundedCornerShape(28.dp)) 裁切出 28dp 圆角，
+        // 修饰符链有先后顺序：先 clip(RoundedCornerShape(24.dp)) 裁切出 24dp 圆角，
         // 再 background(...) 与 border(...) 才会沿圆角生效，最后 padding(...) 控制内部文字离边框的距离。
         Box(
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(
                     Brush.horizontalGradient(
                         listOf(Color(0xFF0A1D23), Color(0xFF14313A), Color(0xFF0A1D23))
                     )
                 )
-                .border(1.dp, GoldMain.copy(alpha = 0.55f), RoundedCornerShape(28.dp))
-                .padding(vertical = 8.dp, horizontal = 18.dp), contentAlignment = Alignment.Center
+                .border(1.dp, GoldMain.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+                .padding(vertical = 10.dp, horizontal = 18.dp), contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    // 方位名称主标题
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                // 第一行：主方位与高亮角度
+                Row(
+                    verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center
+                ) {
                     Text(
                         text = parts.firstOrNull().orEmpty(),
                         color = Color.White,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    // 方位角度高亮显示（若存在第二段文本）
                     if (parts.size > 1) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = parts[1],
                             color = GoldLight,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 25.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
-                // 副标题说明（如卦位或方位提示）
+
+                // 第二行：宜忌提示词放在卦象徽章上方
                 Text(
-                    text = subText,
+                    text = summary.advice,
+                    color = GoldMain,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                // 第三行：微型三爻 + 卦位五行徽章
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(GoldMain.copy(alpha = 0.14f))
+                        .border(0.8.dp, GoldMain.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 9.dp, vertical = 2.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        MiniTrigramGlyph(
+                            linesFromBottom = summary.linesFromBottom,
+                            modifier = Modifier.size(width = 14.dp, height = 11.dp)
+                        )
+                        Text(
+                            text = "${summary.guaName} · 五行属${summary.element}",
+                            color = GoldLight,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
+                // 第四行：当前坐向与精简卦象断语独立成行
+                Text(
+                    text = "${summary.sittingAndFacing} · ${summary.motto}",
                     color = InkSecondary,
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth()
                 )
             }

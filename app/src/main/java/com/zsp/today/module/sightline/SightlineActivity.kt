@@ -119,7 +119,7 @@ private fun rememberLiveCompassData(): CompassData {
             ) == PackageManager.PERMISSION_GRANTED
         )
     }
-    // 保存精确定位权限状态，用于获取真实海拔高度
+    // 保存精确定位权限状态，用于获取真实海拔高度与经纬度磁偏角
     var hasFineLocationPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -127,7 +127,7 @@ private fun rememberLiveCompassData(): CompassData {
             ) == PackageManager.PERMISSION_GRANTED
         )
     }
-    // 保存粗略定位权限状态，作为定位海拔的兜底权限
+    // 保存粗略定位权限状态，作为定位海拔与磁偏角的兜底权限
     var hasCoarseLocationPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -136,6 +136,9 @@ private fun rememberLiveCompassData(): CompassData {
         )
     }
 
+    // 缓存最近一次有效定位坐标，用于精准计算真实地理位置磁偏角（避免误用赤道 0,0 坐标）
+    var latestLocation by remember { mutableStateOf<Location?>(null) }
+
     // 注册运行时权限请求启动器，当用户处理授权弹窗后更新 hasAudioPermission 状态
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -143,7 +146,7 @@ private fun rememberLiveCompassData(): CompassData {
         hasAudioPermission = granted
     }
 
-    // 注册多权限请求启动器，申请定位权限以获取真实海拔高度
+    // 注册多权限请求启动器，申请定位权限以获取真实海拔高度与磁偏角
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
@@ -181,7 +184,9 @@ private fun rememberLiveCompassData(): CompassData {
                     ?: Int.MIN_VALUE
                 if (rawTemp != Int.MIN_VALUE && rawTemp > -1000) {
                     val tempC = round((rawTemp / 10f) * 10f) / 10f
-                    data = data.copy(temperatureC = tempC)
+                    if (tempC != data.temperatureC) {
+                        data = data.copy(temperatureC = tempC)
+                    }
                 }
             }
         }
@@ -198,7 +203,7 @@ private fun rememberLiveCompassData(): CompassData {
         }
     }
 
-    // 监听位置海拔变化，优先使用 GPS / 网络定位得到的真实海拔
+    // 监听位置与海拔变化，优先使用 GPS / 网络 / 融合定位得到的真实海拔与坐标
     DisposableEffect(context, hasFineLocationPermission, hasCoarseLocationPermission) {
         val hasLocationPerm = hasFineLocationPermission || hasCoarseLocationPermission
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
@@ -207,8 +212,14 @@ private fun rememberLiveCompassData(): CompassData {
 
         if (hasLocationPerm && locationManager != null) {
             fun applyLocation(loc: Location?) {
-                if (loc != null && loc.hasAltitude()) {
-                    data = data.copy(altitudeMeters = loc.altitude.roundToInt().coerceAtLeast(0))
+                if (loc != null) {
+                    latestLocation = loc
+                    if (loc.hasAltitude()) {
+                        val altInt = loc.altitude.roundToInt().coerceAtLeast(0)
+                        if (altInt != data.altitudeMeters) {
+                            data = data.copy(altitudeMeters = altInt)
+                        }
+                    }
                 }
             }
 
@@ -269,7 +280,9 @@ private fun rememberLiveCompassData(): CompassData {
     }
 
     // 管理 Android 硬件传感器的注册与注销生命周期：随 context 变化重建，离开组合或销毁时执行 onDispose 反注册
-    DisposableEffect(context, hasFineLocationPermission, hasCoarseLocationPermission) {
+    DisposableEffect(
+        context, hasFineLocationPermission, hasCoarseLocationPermission, latestLocation
+    ) {
         // 获取系统传感器服务
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         // 旋转矢量传感器（用于计算方位角与设备倾斜角）
@@ -300,9 +313,9 @@ private fun rememberLiveCompassData(): CompassData {
         // 标记当前设备是否至少注册成功了一个目标传感器
         var anyAvailable = false
         // 标记是否已通过定位获取到海拔，避免气压值在有定位海拔时覆盖定位海拔
-        var hasLocationAltitude = false
+        var hasLocationAltitude = latestLocation?.hasAltitude() == true
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-        if (hasFineLocationPermission || hasCoarseLocationPermission) {
+        if (!hasLocationAltitude && (hasFineLocationPermission || hasCoarseLocationPermission)) {
             listOfNotNull(
                 LocationManager.GPS_PROVIDER.takeIf { hasFineLocationPermission },
                 LocationManager.NETWORK_PROVIDER
@@ -315,6 +328,16 @@ private fun rememberLiveCompassData(): CompassData {
             }
         }
 
+        // 基于真实经纬度预计算磁偏角（仅当存在有效定位坐标时生效，避免误用 0,0 坐标）
+        val cachedDeclinationDeg: Float? = latestLocation?.let { loc ->
+            GeomagneticField(
+                loc.latitude.toFloat(),
+                loc.longitude.toFloat(),
+                if (loc.hasAltitude()) loc.altitude.toFloat() else data.altitudeMeters.toFloat(),
+                System.currentTimeMillis()
+            ).declination
+        }
+
         // 获取当前窗口/屏幕旋转角度常量（Surface.ROTATION_0 / 90 / 180 / 270）
         fun currentDisplayRotation(): Int {
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -325,7 +348,7 @@ private fun rememberLiveCompassData(): CompassData {
         }
 
         // 将任意角度归一化到 [0f, 360f) 区间
-        fun normalizeDeg(deg: Float): Float = ((deg % 360f) + 360f) % 360f
+        fun normalizeDeg(deg: Float): Float = normalizeAzimuthDeg(deg)
 
         // 沿着最短圆弧路径对角度做指数平滑滤波，避免跨越 0°/360° 边界时发生跳变
         fun smoothAngle(prev: Float, target: Float, alpha: Float): Float {
@@ -360,20 +383,17 @@ private fun rememberLiveCompassData(): CompassData {
                         SensorManager.getOrientation(remappedRotMatrix, orientation)
                         // 将弧度方位角转换为归一化后的 0..360° 角度值（正北为 0°/360°）
                         var deg = normalizeDeg(Math.toDegrees(orientation[0].toDouble()).toFloat())
-                        // 若已接收到磁场传感器读数，结合 GeomagneticField 计算磁偏角并补偿到当前方位角
-                        if (latestMagField[0] != 0f || latestMagField[1] != 0f || latestMagField[2] != 0f) {
-                            val geoField = GeomagneticField(
-                                0f, 0f, data.altitudeMeters.toFloat(), now
-                            )
-                            deg = normalizeDeg(deg + geoField.declination)
+                        // 若已接收到磁场传感器读数且存在真实定位磁偏角，则叠加真实磁偏角补偿
+                        if (cachedDeclinationDeg != null && (latestMagField[0] != 0f || latestMagField[1] != 0f || latestMagField[2] != 0f)) {
+                            deg = normalizeDeg(deg + cachedDeclinationDeg)
                         }
-                        // 对方位角执行自适应平滑滤波：转动幅度大时响应更快（alpha=0.45），微动时更稳（alpha=0.22）
+                        // 对方位角执行自适应平滑滤波：转动幅度大时响应更快（alpha=0.48），微动时更稳（alpha=0.20）
                         if (!hasFilteredAzimuth) {
                             smoothedAzimuth = deg
                             hasFilteredAzimuth = true
                         } else {
                             val delta = abs(((deg - smoothedAzimuth + 540f) % 360f) - 180f)
-                            val alpha = if (delta > 25f) 0.45f else 0.22f
+                            val alpha = if (delta > 25f) 0.48f else 0.20f
                             smoothedAzimuth = smoothAngle(smoothedAzimuth, deg, alpha)
                         }
                         // 俯仰角转换为角度
@@ -382,13 +402,17 @@ private fun rememberLiveCompassData(): CompassData {
                         val roll = Math.toDegrees(orientation[2].toDouble()).toFloat()
                         // 综合俯仰角与横滚角计算设备倾斜角，并限制在 0°..90° 范围内
                         val tilt = hypot(pitch, roll).coerceIn(0f, 90f)
-                        // 节流控制：距离上次更新至少间隔 32ms 才更新状态，兼顾跟手度与重组开销
-                        if (now - lastUpdateMs >= 32L) {
-                            lastUpdateMs = now
-                            // 拷贝当前数据并更新平滑后的方位角与保留一位小数的倾斜角
-                            data = data.copy(
-                                azimuth = smoothedAzimuth, tiltAngle = round(tilt * 10f) / 10f
-                            )
+                        val roundedTilt = round(tilt * 10f) / 10f
+                        // 节流控制：距离上次更新至少间隔约 16ms（约 60fps），兼顾丝滑度与重组开销
+                        if (now - lastUpdateMs >= 16L) {
+                            val azChanged = abs(smoothedAzimuth - data.azimuth) >= 0.08f
+                            val tiltChanged = roundedTilt != data.tiltAngle
+                            if (azChanged || tiltChanged) {
+                                lastUpdateMs = now
+                                data = data.copy(
+                                    azimuth = smoothedAzimuth, tiltAngle = roundedTilt
+                                )
+                            }
                         }
                     }
 
@@ -399,12 +423,18 @@ private fun rememberLiveCompassData(): CompassData {
                         val mag = sqrt(
                             event.values[0] * event.values[0] + event.values[1] * event.values[1] + event.values[2] * event.values[2]
                         )
-                        data = data.copy(magneticField = round(mag * 10f) / 10f)
+                        val roundedMag = round(mag * 10f) / 10f
+                        if (roundedMag != data.magneticField) {
+                            data = data.copy(magneticField = roundedMag)
+                        }
                     }
 
                     Sensor.TYPE_LIGHT -> {
                         // 读取环境光照度（lx）并保留一位小数
-                        data = data.copy(lightLux = round(event.values[0] * 10f) / 10f)
+                        val roundedLux = round(event.values[0] * 10f) / 10f
+                        if (roundedLux != data.lightLux) {
+                            data = data.copy(lightLux = roundedLux)
+                        }
                     }
 
                     Sensor.TYPE_PRESSURE -> {
@@ -413,7 +443,10 @@ private fun rememberLiveCompassData(): CompassData {
                             val alt = SensorManager.getAltitude(
                                 SensorManager.PRESSURE_STANDARD_ATMOSPHERE, event.values[0]
                             )
-                            data = data.copy(altitudeMeters = alt.roundToInt().coerceAtLeast(0))
+                            val altInt = alt.roundToInt().coerceAtLeast(0)
+                            if (altInt != data.altitudeMeters) {
+                                data = data.copy(altitudeMeters = altInt)
+                            }
                         }
                     }
 
@@ -421,7 +454,10 @@ private fun rememberLiveCompassData(): CompassData {
                         // 读取环境温度（℃）并保留一位小数，有效时覆盖电池温度
                         if (event.values[0] > -100f && event.values[0] < 120f) {
                             hasAmbientTemp = true
-                            data = data.copy(temperatureC = round(event.values[0] * 10f) / 10f)
+                            val roundedTemp = round(event.values[0] * 10f) / 10f
+                            if (roundedTemp != data.temperatureC) {
+                                data = data.copy(temperatureC = roundedTemp)
+                            }
                         }
                     }
                 }
@@ -430,7 +466,10 @@ private fun rememberLiveCompassData(): CompassData {
             // 当传感器精度状态发生变化时回调
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
                 // 只要精度不是 SENSOR_STATUS_UNRELIABLE，即视为传感器状态正常
-                data = data.copy(sensorHealthy = accuracy != SensorManager.SENSOR_STATUS_UNRELIABLE)
+                val healthy = accuracy != SensorManager.SENSOR_STATUS_UNRELIABLE
+                if (healthy != data.sensorHealthy) {
+                    data = data.copy(sensorHealthy = healthy)
+                }
             }
         }
 
@@ -442,7 +481,7 @@ private fun rememberLiveCompassData(): CompassData {
             sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
         }
         // 若上述传感器均不可用，则将 sensorHealthy 置为 false
-        if (!anyAvailable) {
+        if (!anyAvailable && data.sensorHealthy) {
             data = data.copy(sensorHealthy = false)
         }
 
@@ -509,7 +548,9 @@ private fun rememberLiveCompassData(): CompassData {
                         val roundedDb = (round(db * 10.0) / 10.0).toFloat()
                         // 切回主线程更新 Compose 状态，驱动 UI 刷新声音分贝显示
                         withContext(Dispatchers.Main) {
-                            data = data.copy(soundDb = roundedDb)
+                            if (roundedDb != data.soundDb) {
+                                data = data.copy(soundDb = roundedDb)
+                            }
                         }
                     }
                 }
