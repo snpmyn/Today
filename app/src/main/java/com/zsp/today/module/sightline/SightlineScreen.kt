@@ -192,7 +192,9 @@ fun FengShuiScreen(
                     .weight(0.43f),
                 contentAlignment = Alignment.Center
             ) {
-                val dialSize = min(maxWidth * 0.90f, maxHeight * 0.96f)
+                // 为罗盘上方外部指示标及边距留出纵向空间余量
+                val availH = (maxHeight - 16.dp).coerceAtLeast(0.dp)
+                val dialSize = min(maxWidth * 0.88f, availH * 0.88f)
                 CompassWheelSection(
                     azimuth = data.azimuth, palette = palette, modifier = Modifier.size(dialSize)
                 )
@@ -299,7 +301,7 @@ private fun CompassWheelSection(
     }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        // 第一层：静态外圈细环与顶部正北指示三角标
+        // 第一层：静态外圈细环与罗盘上方外部精致锋芒指示标
         Canvas(modifier = Modifier.fillMaxSize()) {
             val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
@@ -309,17 +311,45 @@ private fun CompassWheelSection(
                 center = center,
                 style = Stroke(width = 1.dp.toPx())
             )
-            // 12 点钟外侧固定赤金指示尖角
-            val topTipY = center.y - radius * 0.985f
-            val baseY = center.y - radius * 0.952f
-            val halfTri = 4.5.dp.toPx()
-            val topMarker = Path().apply {
-                moveTo(center.x, topTipY)
-                lineTo(center.x + halfTri, baseY)
-                lineTo(center.x - halfTri, baseY)
+            // 位于罗盘外圈上方并留出 10dp 间距的精致菱形锋芒指示标：
+            // 尖端朝下指向外环顶端，中部微收呈流线菱形，辅以柔和金光晕与中心微点
+            val outerGap = 10.dp.toPx()
+            val pointerLen = 9.5.dp.toPx()
+            val halfSpan = 3.4.dp.toPx()
+            val tipY = center.y - radius * 0.97f - outerGap
+            val topPeakY = tipY - pointerLen
+            val waistY = tipY - pointerLen * 0.44f
+
+            drawCircle(
+                color = palette.goldLight.copy(alpha = 0.16f),
+                radius = 7.dp.toPx(),
+                center = Offset(center.x, waistY)
+            )
+            val markerDiamond = Path().apply {
+                moveTo(center.x, tipY)
+                lineTo(center.x - halfSpan, waistY)
+                lineTo(center.x, topPeakY)
+                lineTo(center.x + halfSpan, waistY)
                 close()
             }
-            drawPath(topMarker, color = palette.goldLight.copy(alpha = 0.85f))
+            drawPath(
+                path = markerDiamond,
+                brush = Brush.verticalGradient(
+                    colors = listOf(palette.goldLight, palette.goldMain),
+                    startY = topPeakY,
+                    endY = tipY
+                )
+            )
+            drawPath(
+                path = markerDiamond,
+                color = palette.pivotHighlight.copy(alpha = 0.72f),
+                style = Stroke(width = 0.75.dp.toPx())
+            )
+            drawCircle(
+                color = palette.pivotHighlight,
+                radius = 1.3.dp.toPx(),
+                center = Offset(center.x, waistY)
+            )
         }
 
         // 第二层：随方位角旋转的罗盘盘面主体
