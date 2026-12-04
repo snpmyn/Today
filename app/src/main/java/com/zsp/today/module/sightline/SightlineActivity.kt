@@ -1,16 +1,24 @@
 package com.zsp.today.module.sightline
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.view.Surface
@@ -93,17 +101,36 @@ private fun Context.legacyDisplayRotation(): Int {
  * 在 Compose 组合树中采集并维护实时罗盘姿态与环境传感器数据的状态函数。
  * 返回的 [CompassData] 发生变更时，所有读取该状态的 Composable 会自动重组刷新。
  */
+@SuppressLint("MissingPermission")
 @Composable
 private fun rememberLiveCompassData(): CompassData {
     // 获取当前 Compose 组合环境对应的 Android Context
     val context = LocalContext.current
     // 保存罗盘与环境传感器数据状态，初始值为 CompassData 默认值；通过 copy(...) 更新会触发重组
     var data by remember { mutableStateOf(CompassData()) }
+    // 标记是否已收到有效的环境温度传感器读数，收到后不再被电池温度覆盖
+    var hasAmbientTemp by remember { mutableStateOf(false) }
     // 保存麦克风录音权限状态，初始根据当前 Context 检查 RECORD_AUDIO 是否已授权
     var hasAudioPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
                 context, Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    // 保存精确定位权限状态，用于获取真实海拔高度
+    var hasFineLocationPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    // 保存粗略定位权限状态，作为定位海拔的兜底权限
+    var hasCoarseLocationPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.ACCESS_COARSE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
         )
     }
@@ -115,15 +142,124 @@ private fun rememberLiveCompassData(): CompassData {
         hasAudioPermission = granted
     }
 
+    // 注册多权限请求启动器，申请定位权限以获取真实海拔高度
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        hasFineLocationPermission = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+        hasCoarseLocationPermission =
+            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+                    ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.ACCESS_COARSE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+    }
+
     // 首次进入组合（key 为 Unit）时，若尚未获得录音权限则自动发起权限申请
     LaunchedEffect(Unit) {
         if (!hasAudioPermission) {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
+        if (!hasFineLocationPermission && !hasCoarseLocationPermission) {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    // 监听电池温度广播，作为设备温度的实时来源（多数机型无独立环境温度传感器或读数恒定）
+    DisposableEffect(context, hasAmbientTemp) {
+        val batteryReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                if (hasAmbientTemp) return
+                val rawTemp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+                    ?: Int.MIN_VALUE
+                if (rawTemp != Int.MIN_VALUE && rawTemp > -1000) {
+                    val tempC = round((rawTemp / 10f) * 10f) / 10f
+                    data = data.copy(temperatureC = tempC)
+                }
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        val initialIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(batteryReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            context.registerReceiver(batteryReceiver, filter)
+        }
+        initialIntent?.let { batteryReceiver.onReceive(context, it) }
+
+        onDispose {
+            runCatching { context.unregisterReceiver(batteryReceiver) }
+        }
+    }
+
+    // 监听位置海拔变化，优先使用 GPS / 网络定位得到的真实海拔
+    DisposableEffect(context, hasFineLocationPermission, hasCoarseLocationPermission) {
+        val hasLocationPerm = hasFineLocationPermission || hasCoarseLocationPermission
+        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        var locationListener: LocationListener? = null
+
+        if (hasLocationPerm && locationManager != null) {
+            fun applyLocation(loc: Location?) {
+                if (loc != null && loc.hasAltitude()) {
+                    data = data.copy(altitudeMeters = loc.altitude.roundToInt().coerceAtLeast(0))
+                }
+            }
+
+            val providers = buildList {
+                if (hasFineLocationPermission && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                    add(LocationManager.GPS_PROVIDER)
+                }
+                if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                    add(LocationManager.NETWORK_PROVIDER)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    locationManager.isProviderEnabled(LocationManager.FUSED_PROVIDER)
+                ) {
+                    add(LocationManager.FUSED_PROVIDER)
+                }
+            }
+
+            providers.forEach { provider ->
+                applyLocation(runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull())
+            }
+
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    applyLocation(location)
+                }
+
+                @Deprecated("Deprecated in Android API", ReplaceWith("Unit"))
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+
+                override fun onProviderEnabled(provider: String) = Unit
+                override fun onProviderDisabled(provider: String) = Unit
+            }
+            locationListener = listener
+
+            providers.forEach { provider ->
+                runCatching {
+                    locationManager.requestLocationUpdates(
+                        provider, 3000L, 1f, listener
+                    )
+                }
+            }
+        }
+
+        onDispose {
+            if (locationManager != null && locationListener != null) {
+                runCatching { locationManager.removeUpdates(locationListener) }
+            }
+        }
     }
 
     // 管理 Android 硬件传感器的注册与注销生命周期：随 context 变化重建，离开组合或销毁时执行 onDispose 反注册
-    DisposableEffect(context) {
+    DisposableEffect(context, hasFineLocationPermission, hasCoarseLocationPermission) {
         // 获取系统传感器服务
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         // 旋转矢量传感器（用于计算方位角与设备倾斜角）
@@ -153,6 +289,21 @@ private fun rememberLiveCompassData(): CompassData {
         var lastUpdateMs = 0L
         // 标记当前设备是否至少注册成功了一个目标传感器
         var anyAvailable = false
+        // 标记是否已通过定位获取到海拔，避免气压值在有定位海拔时覆盖定位海拔
+        var hasLocationAltitude = false
+        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (hasFineLocationPermission || hasCoarseLocationPermission) {
+            listOfNotNull(
+                LocationManager.GPS_PROVIDER.takeIf { hasFineLocationPermission },
+                LocationManager.NETWORK_PROVIDER
+            ).forEach { provider ->
+                val lastLoc =
+                    runCatching { locationManager?.getLastKnownLocation(provider) }.getOrNull()
+                if (lastLoc != null && lastLoc.hasAltitude()) {
+                    hasLocationAltitude = true
+                }
+            }
+        }
 
         // 获取当前窗口/屏幕旋转角度常量（Surface.ROTATION_0 / 90 / 180 / 270）
         fun currentDisplayRotation(): Int {
@@ -247,16 +398,21 @@ private fun rememberLiveCompassData(): CompassData {
                     }
 
                     Sensor.TYPE_PRESSURE -> {
-                        // 根据标准大气压与当前气压值计算海拔高度（m），四舍五入取整且不小于 0
-                        val alt = SensorManager.getAltitude(
-                            SensorManager.PRESSURE_STANDARD_ATMOSPHERE, event.values[0]
-                        )
-                        data = data.copy(altitudeMeters = alt.roundToInt().coerceAtLeast(0))
+                        // 若尚未拿到定位海拔，则根据标准大气压与当前气压值推算参考海拔高度（m）
+                        if (!hasLocationAltitude) {
+                            val alt = SensorManager.getAltitude(
+                                SensorManager.PRESSURE_STANDARD_ATMOSPHERE, event.values[0]
+                            )
+                            data = data.copy(altitudeMeters = alt.roundToInt().coerceAtLeast(0))
+                        }
                     }
 
                     Sensor.TYPE_AMBIENT_TEMPERATURE -> {
-                        // 读取环境温度（℃）并保留一位小数
-                        data = data.copy(temperatureC = round(event.values[0] * 10f) / 10f)
+                        // 读取环境温度（℃）并保留一位小数，有效时覆盖电池温度
+                        if (event.values[0] > -100f && event.values[0] < 120f) {
+                            hasAmbientTemp = true
+                            data = data.copy(temperatureC = round(event.values[0] * 10f) / 10f)
+                        }
                     }
                 }
             }

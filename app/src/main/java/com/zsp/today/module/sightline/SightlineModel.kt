@@ -12,7 +12,7 @@ data class CompassData(
     val tiltAngle: Float = 1.8f,
     val magneticField: Float = 48.3f,
     val lightLux: Float = 326f,
-    val altitudeMeters: Int = 86,
+    val altitudeMeters: Int = 0,
     val temperatureC: Float = 34.2f,
     val soundDb: Float = 42.6f,
     val sensorHealthy: Boolean = true

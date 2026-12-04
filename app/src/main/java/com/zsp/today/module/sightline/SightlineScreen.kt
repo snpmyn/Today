@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -87,7 +87,7 @@ private enum class MetricGlyphType {
 /**
  * 风水罗盘单屏主界面
  * 采用固定比例纵向拆分（无滚动）
- * 依次承载罗盘转盘、当前朝向横幅、2x3 环境数据卡片网格以及底部传感器状态栏
+ * 依次承载罗盘转盘、当前朝向横幅以及 2x3 环境数据卡片网格
  *
  * @param modifier 外部传入的修饰符，用于控制根布局尺寸或额外定位。
  * @param data 罗盘与环境传感器聚合数据状态
@@ -139,31 +139,15 @@ fun FengShuiScreen(
                 DirectionBannerSection(azimuth = data.azimuth)
             }
 
-            // 环境数据 2x3 网格（约占 31% 高度）：外层 Box 占 0.31f 高度，内部网格通过 fillMaxSize() 填满该区域
+            // 环境数据 2x3 网格：子卡片保持正方形，外层按内容高度自适应
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.31f),
+                    .wrapContentHeight(),
                 contentAlignment = Alignment.Center
             ) {
                 MetricsGridSection(
-                    data = data, modifier = Modifier.fillMaxSize()
-                )
-            }
-
-            // [Spacer] 空白占位控件用法：专门用来拉开相邻组件距离。
-            // 这里用 Modifier.height(6.dp) 在指标网格与底部状态条之间增加 6dp 垂直空隙；若做横向间隔则用 Modifier.width(...)。
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // 底部传感器状态条（约占 9% 高度）：外层 Box 占 0.09f 高度，内部状态条填满该区域
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(0.09f),
-                contentAlignment = Alignment.Center
-            ) {
-                StatusFooterSection(
-                    healthy = data.sensorHealthy, modifier = Modifier.fillMaxSize()
+                    data = data, modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -587,7 +571,7 @@ private fun DirectionBannerSection(azimuth: Float) {
 
 /**
  * 2x3 环境数据网格：第一行展示声音、磁场、光照（带 8 段比例条）；
- * 第二行展示设备倾斜、海拔高度、设备温度。
+ * 第二行展示设备倾斜、海拔高度、设备温度；六张卡片均保持正方形。
  *
  * @param data 包含各项环境与传感器读数的状态对象
  * @param modifier 外部修饰符
@@ -615,117 +599,107 @@ private fun MetricsGridSection(
     }
     val tempLabel = if (data.temperatureC < 38f) "正常" else "偏热"
 
-    // 外层 [Column] 垂直排列两行，每行给 Modifier.weight(1f) 让上下两行平分网格高度；
-    // Arrangement.spacedBy(8.dp) 让上下两行之间固定留出 8dp 间距。
-    Column(
-        modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        // 第一行 [Row]：三张卡片各占 Modifier.weight(1f) 平分一行宽度，spacedBy(8.dp) 控制卡片间水平间距
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            MetricTile(
-                glyphType = MetricGlyphType.SOUND,
-                iconColor = GreenOk,
-                label = "环境声音",
-                value = "%.1f".format(data.soundDb),
-                unit = "dB",
-                status = soundLabel,
-                statusColor = GreenOk,
-                ratio = ((data.soundDb - 20f) / 80f).coerceIn(0.1f, 1f),
-                barColor = GreenOk,
-                hasBar = true,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxSize()
-            )
-            MetricTile(
-                glyphType = MetricGlyphType.MAGNET,
-                iconColor = BlueMag,
-                label = "磁场强度",
-                value = "%.1f".format(data.magneticField),
-                unit = "μT",
-                status = magLabel,
-                statusColor = BlueMag,
-                ratio = (data.magneticField / 100f).coerceIn(0.1f, 1f),
-                barColor = BlueMag,
-                hasBar = true,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxSize()
-            )
-            MetricTile(
-                glyphType = MetricGlyphType.SUN,
-                iconColor = AmberLight,
-                label = "环境光照",
-                value = "${data.lightLux.roundToInt()}",
-                unit = "lx",
-                status = lightLabel,
-                statusColor = AmberLight,
-                ratio = (data.lightLux / 600f).coerceIn(0.1f, 1f),
-                barColor = AmberLight,
-                hasBar = true,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxSize()
-            )
-        }
+    // 根据网格可用宽度扣除两个 8dp 水平间距后三等分，使每张卡片宽高严格相等为正方形
+    BoxWithConstraints(modifier = modifier) {
+        val spacing = 8.dp
+        val tileSize = (maxWidth - spacing * 2) / 3f
 
-        // 第二行 [Row]：设备倾斜、海拔高度、设备温度
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // 外层 [Column] 垂直排列两行，每行高度与正方形卡片边长一致；
+        // Arrangement.spacedBy(8.dp) 让上下两行之间固定留出 8dp 间距。
+        Column(
+            modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)
         ) {
-            MetricTile(
-                glyphType = MetricGlyphType.TILT,
-                iconColor = GreenOk,
-                label = "设备倾斜",
-                value = "%.1f".format(data.tiltAngle),
-                unit = "°",
-                status = tiltLabel,
-                statusColor = GreenOk,
-                ratio = 0.5f,
-                barColor = GreenOk,
-                hasBar = false,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxSize()
-            )
-            MetricTile(
-                glyphType = MetricGlyphType.MOUNTAIN,
-                iconColor = InkSecondary,
-                label = "海拔高度",
-                value = "${data.altitudeMeters}",
-                unit = "m",
-                status = "参考值",
-                statusColor = InkSecondary,
-                ratio = 0.4f,
-                barColor = InkSecondary,
-                hasBar = false,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxSize()
-            )
-            MetricTile(
-                glyphType = MetricGlyphType.THERMO,
-                iconColor = RedPointer,
-                label = "设备温度",
-                value = "%.1f".format(data.temperatureC),
-                unit = "℃",
-                status = tempLabel,
-                statusColor = GreenOk,
-                ratio = 0.6f,
-                barColor = AmberLight,
-                hasBar = false,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxSize()
-            )
+            // 第一行 [Row]：三张正方形卡片，spacedBy(8.dp) 控制卡片间水平间距
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing)
+            ) {
+                MetricTile(
+                    glyphType = MetricGlyphType.SOUND,
+                    iconColor = GreenOk,
+                    label = "环境声音",
+                    value = "%.1f".format(data.soundDb),
+                    unit = "dB",
+                    status = soundLabel,
+                    statusColor = GreenOk,
+                    ratio = ((data.soundDb - 20f) / 80f).coerceIn(0.1f, 1f),
+                    barColor = GreenOk,
+                    hasBar = true,
+                    modifier = Modifier.size(tileSize)
+                )
+                MetricTile(
+                    glyphType = MetricGlyphType.MAGNET,
+                    iconColor = BlueMag,
+                    label = "磁场强度",
+                    value = "%.1f".format(data.magneticField),
+                    unit = "μT",
+                    status = magLabel,
+                    statusColor = BlueMag,
+                    ratio = (data.magneticField / 100f).coerceIn(0.1f, 1f),
+                    barColor = BlueMag,
+                    hasBar = true,
+                    modifier = Modifier.size(tileSize)
+                )
+                MetricTile(
+                    glyphType = MetricGlyphType.SUN,
+                    iconColor = AmberLight,
+                    label = "环境光照",
+                    value = "${data.lightLux.roundToInt()}",
+                    unit = "lx",
+                    status = lightLabel,
+                    statusColor = AmberLight,
+                    ratio = (data.lightLux / 600f).coerceIn(0.1f, 1f),
+                    barColor = AmberLight,
+                    hasBar = true,
+                    modifier = Modifier.size(tileSize)
+                )
+            }
+
+            // 第二行 [Row]：设备倾斜、海拔高度、设备温度
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing)
+            ) {
+                MetricTile(
+                    glyphType = MetricGlyphType.TILT,
+                    iconColor = GreenOk,
+                    label = "设备倾斜",
+                    value = "%.1f".format(data.tiltAngle),
+                    unit = "°",
+                    status = tiltLabel,
+                    statusColor = GreenOk,
+                    ratio = 0.5f,
+                    barColor = GreenOk,
+                    hasBar = false,
+                    modifier = Modifier.size(tileSize)
+                )
+                MetricTile(
+                    glyphType = MetricGlyphType.MOUNTAIN,
+                    iconColor = InkSecondary,
+                    label = "海拔高度",
+                    value = "${data.altitudeMeters}",
+                    unit = "m",
+                    status = "参考值",
+                    statusColor = InkSecondary,
+                    ratio = 0.4f,
+                    barColor = InkSecondary,
+                    hasBar = false,
+                    modifier = Modifier.size(tileSize)
+                )
+                MetricTile(
+                    glyphType = MetricGlyphType.THERMO,
+                    iconColor = RedPointer,
+                    label = "设备温度",
+                    value = "%.1f".format(data.temperatureC),
+                    unit = "℃",
+                    status = tempLabel,
+                    statusColor = GreenOk,
+                    ratio = 0.6f,
+                    barColor = AmberLight,
+                    hasBar = false,
+                    modifier = Modifier.size(tileSize)
+                )
+            }
         }
     }
 }
@@ -943,57 +917,6 @@ private fun MetricTile(
             textAlign = TextAlign.End,
             modifier = Modifier.fillMaxWidth()
         )
-    }
-}
-
-/**
- * 底部传感器状态条组件：显示传感器正常/异常状态徽章、提示文案及数据免责说明。
- *
- * @param healthy 传感器状态是否正常
- * @param modifier 外部修饰符
- */
-@Composable
-private fun StatusFooterSection(
-    healthy: Boolean, modifier: Modifier = Modifier
-) {
-    // 外层 [Row] 水平排列左侧圆形徽章与右侧两行文字，verticalAlignment = Alignment.CenterVertically 保持垂直居中
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(PanelBg)
-            .border(1.dp, PanelBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // 左侧圆形状态徽章：[Box] 设 size(22.dp) 并用 clip(CircleShape) 裁成正圆，contentAlignment = Alignment.Center 让“✓”或“!”居中
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(if (healthy) GreenOk.copy(alpha = 0.18f) else AmberLight.copy(alpha = 0.18f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = if (healthy) "✓" else "!",
-                color = if (healthy) GreenOk else AmberLight,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Spacer(modifier = Modifier.width(10.dp))
-        // 右侧 [Column] 垂直堆叠传感器运行状态主提示与免责说明
-        Column {
-            Text(
-                text = if (healthy) "传感器运行正常" else "传感器信号较弱，请远离磁干扰源",
-                color = if (healthy) GreenOk else AmberLight,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "以上数据仅供参考，不构成专业建议。", color = InkSecondary, fontSize = 10.sp
-            )
-        }
     }
 }
 
