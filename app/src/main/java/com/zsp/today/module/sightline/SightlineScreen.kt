@@ -696,12 +696,39 @@ private fun MiniTrigramGlyph(
 }
 
 /**
+ * 横幅两侧极简金饰组件：竖刻线搭配中心微型菱形，无箭头指向且自适应昼夜调色板
+ */
+@Composable
+private fun BannerSideOrnament(
+    palette: SightlinePalette, modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(width = 8.dp, height = 28.dp)) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        drawLine(
+            color = palette.goldMain.copy(alpha = 0.45f),
+            start = Offset(cx, 2.dp.toPx()),
+            end = Offset(cx, size.height - 2.dp.toPx()),
+            strokeWidth = 1.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        val diamond = Path().apply {
+            moveTo(cx, cy - 3.2.dp.toPx())
+            lineTo(cx + 2.6.dp.toPx(), cy)
+            lineTo(cx, cy + 3.2.dp.toPx())
+            lineTo(cx - 2.6.dp.toPx(), cy)
+            close()
+        }
+        drawPath(diamond, color = palette.goldLight.copy(alpha = 0.85f))
+    }
+}
+
+/**
  * 朝向与卦象显示横幅组件，按内容高度自适应撑开避免小屏或大字号下末行裁切
  */
 @Composable
 private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
     val density = LocalDensity.current
-    val spArrow = with(density) { dimensionResource(R.dimen.sp_20).toSp() }
     val spDirName = with(density) { dimensionResource(R.dimen.sp_21).toSp() }
     val spDirAngle = with(density) { dimensionResource(R.dimen.sp_25).toSp() }
     val spSub = with(density) { dimensionResource(R.dimen.sp_11).toSp() }
@@ -721,11 +748,8 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = "‹",
-            color = palette.goldMain.copy(alpha = 0.75f),
-            fontSize = spArrow,
-            fontWeight = FontWeight.Light,
+        BannerSideOrnament(
+            palette = palette,
             modifier = Modifier.padding(end = padArrowEnd)
         )
 
@@ -822,11 +846,8 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
             }
         }
 
-        Text(
-            text = "›",
-            color = palette.goldMain.copy(alpha = 0.75f),
-            fontSize = spArrow,
-            fontWeight = FontWeight.Light,
+        BannerSideOrnament(
+            palette = palette,
             modifier = Modifier.padding(start = padArrowStart)
         )
     }
