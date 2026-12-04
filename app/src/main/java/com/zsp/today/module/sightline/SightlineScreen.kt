@@ -103,7 +103,7 @@ fun FengShuiScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(BgTop, BgBottom, BgTop)))
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(16.dp)
     ) {
         // [Column] 垂直线性布局用法：子项按从上到下顺序排列
         // 重点：在 Column 中给子项设置 Modifier.weight(比例) 可按权重分配高度
@@ -439,7 +439,7 @@ private fun CompassWheelSection(
             }
         }
 
-        // 第三层 [Canvas]（中心固定双色指针与轴心）：不随盘面旋转，箭头长度严格居中于内一圈（0.330R）与内二圈（0.450R）之间
+        // 第三层 [Canvas]（中心固定指针：上半红针、下半白针、中间黄轴，无任何灰色）
         Canvas(modifier = Modifier.fillMaxSize()) {
             val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
@@ -448,55 +448,36 @@ private fun CompassWheelSection(
             val needleLen = (innerOneR + innerTwoR) / 2f
             val halfW = 7.dp.toPx()
 
-            // 纯白下半段指针：整块菱形针体统一填纯白，根部到针尖无灰色
-            val southNeedle = Path().apply {
+            // 上半段：纯红色指针
+            val redNeedle = Path().apply {
+                moveTo(center.x, center.y - needleLen)
+                lineTo(center.x + halfW, center.y)
+                lineTo(center.x - halfW, center.y)
+                close()
+            }
+            drawPath(redNeedle, color = RedPointer)
+
+            // 下半段：纯白色指针
+            val whiteNeedle = Path().apply {
                 moveTo(center.x, center.y + needleLen)
                 lineTo(center.x + halfW, center.y)
-                lineTo(center.x, center.y)
                 lineTo(center.x - halfW, center.y)
                 close()
             }
-            drawPath(southNeedle, color = Color.White)
+            drawPath(whiteNeedle, color = Color.White)
 
-            // [Path] 用法：通过 moveTo 移动到起点、lineTo 连线、close 闭合路径，再调用 drawPath 填充自定义多边形。
-            // 上半段指北针由右深红面与左浅红高光面拼成立体菱形尖针
-            val northNeedle = Path().apply {
-                moveTo(center.x, center.y - needleLen)
-                lineTo(center.x + halfW, center.y)
-                lineTo(center.x, center.y - 4.dp.toPx())
-                close()
-            }
-            drawPath(northNeedle, color = RedPointer)
-
-            val northNeedleHighlight = Path().apply {
-                moveTo(center.x, center.y - needleLen)
-                lineTo(center.x, center.y - 4.dp.toPx())
-                lineTo(center.x - halfW, center.y)
-                close()
-            }
-            drawPath(northNeedleHighlight, color = Color(0xFFFF6B6B))
-
-            // 中心轴座投影、金属渐变圆盘、外圈描边与深色中心点
+            // 中间：纯黄色中心轴
             drawCircle(
-                color = Color.Black.copy(alpha = 0.45f),
-                radius = 13.dp.toPx(),
-                center = center + Offset(0f, 2.dp.toPx())
+                color = GoldLight, radius = 11.dp.toPx(), center = center
             )
             drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(GoldLight, GoldMain, GoldDark),
-                    center = center - Offset(3.dp.toPx(), 3.dp.toPx()),
-                    radius = 13.dp.toPx()
-                ), radius = 12.dp.toPx(), center = center
-            )
-            drawCircle(
-                color = GoldDark,
-                radius = 12.dp.toPx(),
+                color = GoldMain,
+                radius = 11.dp.toPx(),
                 center = center,
                 style = Stroke(width = 1.5.dp.toPx())
             )
             drawCircle(
-                color = Color(0xFF4A3714), radius = 4.dp.toPx(), center = center
+                color = Color(0xFFFFF3C4), radius = 3.5.dp.toPx(), center = center
             )
         }
     }
