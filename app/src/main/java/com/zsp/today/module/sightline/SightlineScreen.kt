@@ -192,9 +192,9 @@ fun FengShuiScreen(
                     .weight(0.43f),
                 contentAlignment = Alignment.Center
             ) {
-                // 为罗盘上方外部指示标及边距留出纵向空间余量
-                val availH = (maxHeight - 16.dp).coerceAtLeast(0.dp)
-                val dialSize = min(maxWidth * 0.88f, availH * 0.88f)
+                // 为罗盘上方外部指示标、外圈光晕内边距及外边距留出纵向空间余量
+                val availH = (maxHeight - 20.dp).coerceAtLeast(0.dp)
+                val dialSize = min(maxWidth * 0.88f, availH * 0.86f)
                 CompassWheelSection(
                     azimuth = data.azimuth, palette = palette, modifier = Modifier.size(dialSize)
                 )
@@ -243,11 +243,9 @@ private fun CompassWheelSection(
     val spBagua = with(density) { dimensionResource(R.dimen.sp_14).toSp() }
 
     val rotationAngle by animateFloatAsState(
-        targetValue = -azimuth,
-        animationSpec = spring(
+        targetValue = -azimuth, animationSpec = spring(
             dampingRatio = 0.98f, stiffness = Spring.StiffnessLow
-        ),
-        label = "wheel_angle"
+        ), label = "wheel_angle"
     )
     val textMeasurer = rememberTextMeasurer()
     val degBucket = remember(azimuth) { normalizeAzimuthDeg(azimuth).roundToInt() % 360 }
@@ -267,8 +265,7 @@ private fun CompassWheelSection(
         cardinalLabels.mapValues { (_, pair) ->
             val (charText, charColor) = pair
             textMeasurer.measure(
-                text = charText,
-                style = TextStyle(
+                text = charText, style = TextStyle(
                     color = charColor, fontSize = spCardinal, fontWeight = FontWeight.Bold
                 )
             )
@@ -277,8 +274,7 @@ private fun CompassWheelSection(
     val degreeLayouts = remember(textMeasurer, spDegree, palette) {
         degreeTicks.associateWith { deg ->
             textMeasurer.measure(
-                text = deg.toString(),
-                style = TextStyle(
+                text = deg.toString(), style = TextStyle(
                     color = palette.goldLight.copy(alpha = 0.90f),
                     fontSize = spDegree,
                     fontWeight = FontWeight.Medium
@@ -290,8 +286,7 @@ private fun CompassWheelSection(
         BaguaSectors.associate { sector ->
             val isActive = sector.name == activeSector.name
             sector.name to textMeasurer.measure(
-                text = sector.name,
-                style = TextStyle(
+                text = sector.name, style = TextStyle(
                     color = if (isActive) palette.goldLight else palette.goldMain.copy(alpha = 0.92f),
                     fontSize = spBagua,
                     fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold
@@ -312,29 +307,28 @@ private fun CompassWheelSection(
                 style = Stroke(width = 1.dp.toPx())
             )
             // 位于罗盘外圈上方并留出 10dp 间距的精致菱形锋芒指示标：
-            // 尖端朝下指向外环顶端，中部微收呈流线菱形，辅以柔和金光晕与中心微点
+            // 菱形上下顶点与外部小圆圈圆心居中对齐，圆圈半径留出充足内边距
             val outerGap = 10.dp.toPx()
             val pointerLen = 9.5.dp.toPx()
-            val halfSpan = 3.4.dp.toPx()
+            val halfSpan = 3.6.dp.toPx()
             val tipY = center.y - radius * 0.97f - outerGap
             val topPeakY = tipY - pointerLen
-            val waistY = tipY - pointerLen * 0.44f
+            val diamondCenterY = (topPeakY + tipY) / 2f
 
             drawCircle(
                 color = palette.goldLight.copy(alpha = 0.16f),
-                radius = 7.dp.toPx(),
-                center = Offset(center.x, waistY)
+                radius = 8.2.dp.toPx(),
+                center = Offset(center.x, diamondCenterY)
             )
             val markerDiamond = Path().apply {
                 moveTo(center.x, tipY)
-                lineTo(center.x - halfSpan, waistY)
+                lineTo(center.x - halfSpan, diamondCenterY)
                 lineTo(center.x, topPeakY)
-                lineTo(center.x + halfSpan, waistY)
+                lineTo(center.x + halfSpan, diamondCenterY)
                 close()
             }
             drawPath(
-                path = markerDiamond,
-                brush = Brush.verticalGradient(
+                path = markerDiamond, brush = Brush.verticalGradient(
                     colors = listOf(palette.goldLight, palette.goldMain),
                     startY = topPeakY,
                     endY = tipY
@@ -348,7 +342,7 @@ private fun CompassWheelSection(
             drawCircle(
                 color = palette.pivotHighlight,
                 radius = 1.3.dp.toPx(),
-                center = Offset(center.x, waistY)
+                center = Offset(center.x, diamondCenterY)
             )
         }
 
@@ -386,9 +380,7 @@ private fun CompassWheelSection(
                         colors = listOf(palette.dialFaceStart, palette.dialFaceEnd),
                         center = center,
                         radius = radius * 0.942f
-                    ),
-                    radius = radius * 0.942f,
-                    center = center
+                    ), radius = radius * 0.942f, center = center
                 )
 
                 // 环带半径定义：
@@ -461,8 +453,7 @@ private fun CompassWheelSection(
                 cardinalLayouts.forEach { (deg, measured) ->
                     rotate(degrees = deg.toFloat(), pivot = center) {
                         drawText(
-                            textLayoutResult = measured,
-                            topLeft = Offset(
+                            textLayoutResult = measured, topLeft = Offset(
                                 center.x - measured.size.width / 2f,
                                 center.y - labelRingCenterR - measured.size.height / 2f
                             )
@@ -474,8 +465,7 @@ private fun CompassWheelSection(
                 degreeLayouts.forEach { (deg, measured) ->
                     rotate(degrees = deg.toFloat(), pivot = center) {
                         drawText(
-                            textLayoutResult = measured,
-                            topLeft = Offset(
+                            textLayoutResult = measured, topLeft = Offset(
                                 center.x - measured.size.width / 2f,
                                 center.y - labelRingCenterR - measured.size.height / 2f
                             )
@@ -490,16 +480,13 @@ private fun CompassWheelSection(
                     val boundaryRad = Math.toRadians((boundaryDeg - 90).toDouble())
                     drawLine(
                         color = if (isHighlighted) palette.goldLight.copy(alpha = 0.85f)
-                        else palette.goldMain.copy(alpha = 0.62f),
-                        start = Offset(
+                        else palette.goldMain.copy(alpha = 0.62f), start = Offset(
                             center.x + cos(boundaryRad).toFloat() * innerTwoR,
                             center.y + sin(boundaryRad).toFloat() * innerTwoR
-                        ),
-                        end = Offset(
+                        ), end = Offset(
                             center.x + cos(boundaryRad).toFloat() * radius * 0.755f,
                             center.y + sin(boundaryRad).toFloat() * radius * 0.755f
-                        ),
-                        strokeWidth = if (isHighlighted) 1.3.dp.toPx() else 1.dp.toPx()
+                        ), strokeWidth = if (isHighlighted) 1.3.dp.toPx() else 1.dp.toPx()
                     )
 
                     rotate(degrees = sector.centerAngle, pivot = center) {
@@ -554,8 +541,7 @@ private fun CompassWheelSection(
                         // 卦名位于三爻下方，水平居中
                         val guaVisualTopY = visualTopY + yaoVisualHeight + groupGap
                         drawText(
-                            textLayoutResult = guaMeasured,
-                            topLeft = Offset(
+                            textLayoutResult = guaMeasured, topLeft = Offset(
                                 center.x - guaMeasured.size.width / 2f,
                                 guaVisualTopY - textTopOffset
                             )
