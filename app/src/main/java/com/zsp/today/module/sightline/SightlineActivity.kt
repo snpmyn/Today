@@ -149,8 +149,7 @@ private fun rememberLiveCompassData(): CompassData {
                 if (loc.hasAltitude()) loc.altitude.toFloat() else data.altitudeMeters.toFloat(),
                 System.currentTimeMillis()
             ).declination
-        }
-    )
+        })
 
     // 注册运行时权限请求启动器，当用户处理授权弹窗后更新 hasAudioPermission 状态
     val permissionLauncher = rememberLauncherForActivityResult(

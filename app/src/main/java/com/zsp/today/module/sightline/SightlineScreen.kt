@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.compose.ui.unit.sp
+import com.zsp.core.R
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -97,13 +99,14 @@ private enum class MetricGlyphType {
 fun FengShuiScreen(
     modifier: Modifier = Modifier, data: CompassData = CompassData()
 ) {
+    val padScreen = dimensionResource(R.dimen.dp_16)
     // [Box] 层叠容器用法：这里是根布局，用来铺满全屏、绘制三段式垂直渐变背景，并设置四周内边距。
     // 常用修饰符：fillMaxSize() 占满父级；background(...) 填色或渐变；padding(...) 留出内边距
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(BgTop, BgBottom, BgTop)))
-            .padding(16.dp)
+            .padding(padScreen)
     ) {
         // [Column] 垂直线性布局用法：子项按从上到下顺序排列
         // 重点：在 Column 中给子项设置 Modifier.weight(比例) 可按权重分配高度
@@ -166,6 +169,10 @@ fun FengShuiScreen(
 private fun CompassWheelSection(
     azimuth: Float, modifier: Modifier = Modifier
 ) {
+    val density = LocalDensity.current
+    val spCardinal = with(density) { dimensionResource(R.dimen.sp_13).toSp() }
+    val spDegree = with(density) { dimensionResource(R.dimen.sp_11).toSp() }
+    val spBagua = with(density) { dimensionResource(R.dimen.sp_14).toSp() }
     // [animateFloatAsState] 状态动画用法：监听 targetValue（-azimuth）的变化，自动按阻尼弹簧参数平滑过渡成当前浮点值。
     // 传入 -azimuth 是为了让表盘逆时针旋转，从而让盘面上的“北”始终指向真实北向；阻尼接近 1.0 可抑制静止底噪引起的微摆。
     val rotationAngle by animateFloatAsState(
@@ -192,32 +199,32 @@ private fun CompassWheelSection(
     val degreeTicks = remember { listOf(30, 60, 120, 150, 210, 240, 300, 330) }
 
     // 预测量四正字、角度数字与八卦卦名文本布局，避免每帧高频测量造成额外开销
-    val cardinalLayouts = remember(textMeasurer) {
+    val cardinalLayouts = remember(textMeasurer, spCardinal) {
         cardinalLabels.mapValues { (_, pair) ->
             val (charText, charColor) = pair
             textMeasurer.measure(
                 text = charText, style = TextStyle(
-                    color = charColor, fontSize = 13.sp, fontWeight = FontWeight.Bold
+                    color = charColor, fontSize = spCardinal, fontWeight = FontWeight.Bold
                 )
             )
         }
     }
-    val degreeLayouts = remember(textMeasurer) {
+    val degreeLayouts = remember(textMeasurer, spDegree) {
         degreeTicks.associateWith { deg ->
             textMeasurer.measure(
                 text = deg.toString(), style = TextStyle(
                     color = GoldLight.copy(alpha = 0.88f),
-                    fontSize = 11.sp,
+                    fontSize = spDegree,
                     fontWeight = FontWeight.Medium
                 )
             )
         }
     }
-    val baguaLayouts = remember(textMeasurer) {
+    val baguaLayouts = remember(textMeasurer, spBagua) {
         BaguaSectors.associate { sector ->
             sector.name to textMeasurer.measure(
                 text = sector.name, style = TextStyle(
-                    color = GoldLight, fontSize = 14.sp, fontWeight = FontWeight.Bold
+                    color = GoldLight, fontSize = spBagua, fontWeight = FontWeight.Bold
                 )
             )
         }
@@ -536,6 +543,16 @@ private fun MiniTrigramGlyph(
  */
 @Composable
 private fun DirectionBannerSection(azimuth: Float) {
+    val density = LocalDensity.current
+    val spArrow = with(density) { dimensionResource(R.dimen.sp_20).toSp() }
+    val spDirName = with(density) { dimensionResource(R.dimen.sp_21).toSp() }
+    val spDirAngle = with(density) { dimensionResource(R.dimen.sp_25).toSp() }
+    val spSub = with(density) { dimensionResource(R.dimen.sp_11).toSp() }
+    val spBadge = with(density) { dimensionResource(R.dimen.sp_12).toSp() }
+    val padArrowEnd = dimensionResource(R.dimen.dp_6)
+    val padArrowStart = dimensionResource(R.dimen.dp_6)
+    val padBannerV = dimensionResource(R.dimen.dp_10)
+    val padBannerH = dimensionResource(R.dimen.dp_18)
     // 按整度分桶缓存方位与卦象摘要，避免亚度级高频抖动导致横幅反复重组
     val degBucket = remember(azimuth) { normalizeAzimuthDeg(azimuth).roundToInt() % 360 }
     val summary = remember(degBucket) { calculateDirectionSummary(degBucket.toFloat()) }
@@ -554,9 +571,9 @@ private fun DirectionBannerSection(azimuth: Float) {
         Text(
             text = "‹",
             color = GoldMain.copy(alpha = 0.75f),
-            fontSize = 20.sp,
+            fontSize = spArrow,
             fontWeight = FontWeight.Light,
-            modifier = Modifier.padding(end = 6.dp)
+            modifier = Modifier.padding(end = padArrowEnd)
         )
 
         // 中间圆角胶囊面板：
@@ -572,7 +589,8 @@ private fun DirectionBannerSection(azimuth: Float) {
                     )
                 )
                 .border(1.dp, GoldMain.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
-                .padding(vertical = 10.dp, horizontal = 18.dp), contentAlignment = Alignment.Center
+                .padding(vertical = padBannerV, horizontal = padBannerH),
+            contentAlignment = Alignment.Center
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -586,7 +604,7 @@ private fun DirectionBannerSection(azimuth: Float) {
                     Text(
                         text = parts.firstOrNull().orEmpty(),
                         color = Color.White,
-                        fontSize = 21.sp,
+                        fontSize = spDirName,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false,
@@ -598,7 +616,7 @@ private fun DirectionBannerSection(azimuth: Float) {
                         Text(
                             text = angleText,
                             color = GoldLight,
-                            fontSize = 25.sp,
+                            fontSize = spDirAngle,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false
@@ -610,7 +628,7 @@ private fun DirectionBannerSection(azimuth: Float) {
                 Text(
                     text = summary.advice,
                     color = GoldMain,
-                    fontSize = 11.sp,
+                    fontSize = spSub,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -637,7 +655,7 @@ private fun DirectionBannerSection(azimuth: Float) {
                         Text(
                             text = "${summary.guaName} · 五行属${summary.element}",
                             color = GoldLight,
-                            fontSize = 12.sp,
+                            fontSize = spBadge,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
@@ -649,7 +667,7 @@ private fun DirectionBannerSection(azimuth: Float) {
                 Text(
                     text = "${summary.sittingAndFacing} · ${summary.motto}",
                     color = InkSecondary,
-                    fontSize = 11.sp,
+                    fontSize = spSub,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
@@ -663,9 +681,9 @@ private fun DirectionBannerSection(azimuth: Float) {
         Text(
             text = "›",
             color = GoldMain.copy(alpha = 0.75f),
-            fontSize = 20.sp,
+            fontSize = spArrow,
             fontWeight = FontWeight.Light,
-            modifier = Modifier.padding(start = 6.dp)
+            modifier = Modifier.padding(start = padArrowStart)
         )
     }
 }
@@ -968,6 +986,13 @@ private fun MetricTile(
     hasBar: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val density = LocalDensity.current
+    val spLabel = with(density) { dimensionResource(R.dimen.sp_11).toSp() }
+    val spValue = with(density) { dimensionResource(R.dimen.sp_20).toSp() }
+    val spUnit = with(density) { dimensionResource(R.dimen.sp_11).toSp() }
+    val spStatus = with(density) { dimensionResource(R.dimen.sp_11).toSp() }
+    val padTileH = dimensionResource(R.dimen.dp_9)
+    val padTileV = dimensionResource(R.dimen.dp_8)
     // 将 0..1 比例换算为 8 段分段条中应点亮的段数；coerceIn(1, totalBars) 保证至少点亮 1 段且不超过总段数
     val totalBars = 8
     val litBars = (ratio * totalBars).roundToInt().coerceIn(1, totalBars)
@@ -979,7 +1004,7 @@ private fun MetricTile(
             .clip(RoundedCornerShape(14.dp))
             .background(PanelBg)
             .border(1.dp, PanelBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 9.dp, vertical = 8.dp),
+            .padding(horizontal = padTileH, vertical = padTileV),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         // 顶部 [Row]：15dp 矢量图标 + 4dp 间距 + 指标名称；maxLines = 1 防止窄卡片下文字折行挤压其他元素
@@ -995,7 +1020,7 @@ private fun MetricTile(
             Text(
                 text = label,
                 color = InkSecondary,
-                fontSize = 11.sp,
+                fontSize = spLabel,
                 maxLines = 1,
                 modifier = Modifier.align(Alignment.CenterVertically)
             )
@@ -1003,9 +1028,9 @@ private fun MetricTile(
 
         // 中部 [Row]：20sp 加粗主数值 + 3dp 间距 + 11sp 单位文本
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = value, color = InkPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(text = value, color = InkPrimary, fontSize = spValue, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(3.dp))
-            Text(text = unit, color = InkSecondary, fontSize = 11.sp)
+            Text(text = unit, color = InkSecondary, fontSize = spUnit)
         }
 
         // 可选分段进度条：repeat(8) 生成 8 个等宽小方块（每个用 Box + weight(1f) 均分一行宽度），
@@ -1031,7 +1056,7 @@ private fun MetricTile(
         Text(
             text = status,
             color = statusColor,
-            fontSize = 11.sp,
+            fontSize = spStatus,
             textAlign = TextAlign.End,
             modifier = Modifier.fillMaxWidth()
         )
