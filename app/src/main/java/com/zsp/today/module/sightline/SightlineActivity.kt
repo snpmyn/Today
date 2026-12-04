@@ -21,6 +21,7 @@ import android.media.MediaRecorder
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.view.Surface
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -146,15 +147,14 @@ private fun rememberLiveCompassData(): CompassData {
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        hasFineLocationPermission = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-                ContextCompat.checkSelfPermission(
-                    context, Manifest.permission.ACCESS_FINE_LOCATION
-                ) == PackageManager.PERMISSION_GRANTED
+        hasFineLocationPermission =
+            permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true || ContextCompat.checkSelfPermission(
+                context, Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
         hasCoarseLocationPermission =
-            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
-                    ContextCompat.checkSelfPermission(
-                        context, Manifest.permission.ACCESS_COARSE_LOCATION
-                    ) == PackageManager.PERMISSION_GRANTED
+            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true || ContextCompat.checkSelfPermission(
+                context, Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
     }
 
     // 首次进入组合（key 为 Unit）时，若尚未获得录音权限则自动发起权限申请
@@ -203,6 +203,7 @@ private fun rememberLiveCompassData(): CompassData {
         val hasLocationPerm = hasFineLocationPermission || hasCoarseLocationPermission
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         var locationListener: LocationListener? = null
+        val cancellationSignal = CancellationSignal()
 
         if (hasLocationPerm && locationManager != null) {
             fun applyLocation(loc: Location?) {
@@ -218,8 +219,9 @@ private fun rememberLiveCompassData(): CompassData {
                 if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                     add(LocationManager.NETWORK_PROVIDER)
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    locationManager.isProviderEnabled(LocationManager.FUSED_PROVIDER)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && locationManager.isProviderEnabled(
+                        LocationManager.FUSED_PROVIDER
+                    )
                 ) {
                     add(LocationManager.FUSED_PROVIDER)
                 }
@@ -227,6 +229,13 @@ private fun rememberLiveCompassData(): CompassData {
 
             providers.forEach { provider ->
                 applyLocation(runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    runCatching {
+                        locationManager.getCurrentLocation(
+                            provider, cancellationSignal, ContextCompat.getMainExecutor(context)
+                        ) { loc -> applyLocation(loc) }
+                    }
+                }
             }
 
             val listener = object : LocationListener {
@@ -252,6 +261,7 @@ private fun rememberLiveCompassData(): CompassData {
         }
 
         onDispose {
+            runCatching { cancellationSignal.cancel() }
             if (locationManager != null && locationListener != null) {
                 runCatching { locationManager.removeUpdates(locationListener) }
             }
@@ -399,7 +409,7 @@ private fun rememberLiveCompassData(): CompassData {
 
                     Sensor.TYPE_PRESSURE -> {
                         // 若尚未拿到定位海拔，则根据标准大气压与当前气压值推算参考海拔高度（m）
-                        if (!hasLocationAltitude) {
+                        if (!hasLocationAltitude && event.values[0] > 0f) {
                             val alt = SensorManager.getAltitude(
                                 SensorManager.PRESSURE_STANDARD_ATMOSPHERE, event.values[0]
                             )
