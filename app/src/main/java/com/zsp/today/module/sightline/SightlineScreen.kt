@@ -268,6 +268,18 @@ private fun CompassWheelSection(
     val activeMountain = // 当前所在二十四山
         remember(normalizedAzimuth) { resolveTwentyFourMountain(normalizedAzimuth) }
 
+    val outerSweepBrush = remember(palette) { // 缓存外金环扫掠渐变画刷
+        Brush.sweepGradient(
+            listOf(
+                palette.goldDark,
+                palette.goldLight,
+                palette.goldMain,
+                palette.goldLight,
+                palette.goldDark
+            )
+        )
+    }
+
     val cardinalLabels = remember(palette) { // 四正方向与对应文字颜色映射
         mapOf(
             0 to ("北" to palette.redPointer), // 正北用红色突出
@@ -384,18 +396,15 @@ private fun CompassWheelSection(
             rotate(degrees = rotationAngle) { // 按当前平滑后的旋转角旋转整个表盘内容
                 val radius = size.minDimension / 2f // 最大半径
                 val center = Offset(size.width / 2f, size.height / 2f) // 圆心
+                val dialFaceBrush = Brush.radialGradient( // 表盘底面径向渐变画刷
+                    colors = listOf(palette.dialFaceStart, palette.dialFaceEnd),
+                    center = center,
+                    radius = radius * 0.942f
+                )
 
                 // 外环渐变描边 + 外侧高光细边与内侧暗金刻槽
                 drawCircle( // 扫掠渐变外金环
-                    brush = Brush.sweepGradient(
-                        listOf(
-                            palette.goldDark,
-                            palette.goldLight,
-                            palette.goldMain,
-                            palette.goldLight,
-                            palette.goldDark
-                        )
-                    ),
+                    brush = outerSweepBrush,
                     radius = radius * 0.97f,
                     center = center,
                     style = Stroke(width = 3.2.dp.toPx())
@@ -421,11 +430,7 @@ private fun CompassWheelSection(
                 )
                 // 表盘底面径向渐变
                 drawCircle( // 填充盘面径向渐变底色
-                    brush = Brush.radialGradient(
-                        colors = listOf(palette.dialFaceStart, palette.dialFaceEnd),
-                        center = center,
-                        radius = radius * 0.942f
-                    ), radius = radius * 0.942f, center = center
+                    brush = dialFaceBrush, radius = radius * 0.942f, center = center
                 )
 
                 // 环带半径定义：

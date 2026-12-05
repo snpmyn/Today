@@ -33,6 +33,7 @@ import androidx.appcompat.app.AppCompatActivity // 导入 AppCompat 基类 Activ
 import androidx.compose.foundation.background // 导入背景绘制修饰符
 import androidx.compose.foundation.border // 导入边框绘制修饰符
 import androidx.compose.foundation.clickable // 导入点击交互修饰符
+import androidx.compose.foundation.isSystemInDarkTheme // 导入读取系统深浅色模式的 Hook
 import androidx.compose.foundation.layout.Arrangement // 导入排列方式定义类（间距、对齐）
 import androidx.compose.foundation.layout.Box // 导入层叠/定位容器 Composable
 import androidx.compose.foundation.layout.Row // 导入水平排列容器 Composable
@@ -147,28 +148,33 @@ private fun SightlineContent(
     }
 }
 
-@Composable // “真北补偿”开关组件，根据系统深浅色模式切换配色与层次
+@Composable // “真北补偿”开关组件，复用参象页调色板根据深浅色模式切换配色与层次
 private fun TrueNorthToggleChip(
     enabled: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier // 开关状态、点击回调与修饰符
 ) {
-    val isDark = androidx.compose.foundation.isSystemInDarkTheme() // 获取当前系统是否为深色主题
+    val isDark = isSystemInDarkTheme() // 获取当前系统是否为深色主题
+    val goldMain = if (isDark) Color(0xFFD6B26E) else Color(0xFF9A7228) // 复用调色板主金色
+    val goldLight = if (isDark) Color(0xFFF0D396) else Color(0xFF6F4E14) // 复用调色板亮金色
+    val panelBg = if (isDark) Color(0xCC0D232A) else Color(0xE8FFFDF9) // 复用调色板面板背景色
+    val inkPrimary = if (isDark) Color(0xFFF3F6F7) else Color(0xFF152226) // 复用调色板主色文字
+
     val bgColor = when { // 根据深浅色及开关状态选择背景色
-        isDark && enabled -> Color(0xFFD6B26E).copy(alpha = 0.24f) // 深色开启：半透明暖金底
-        isDark && !enabled -> Color(0x990D232A) // 深色关闭：半透明深青底
-        !isDark && enabled -> Color(0xFF6F4E14) // 浅色开启：深古铜实底，增强对比度
+        isDark && enabled -> goldMain.copy(alpha = 0.24f) // 深色开启：半透明暖金底
+        isDark && !enabled -> panelBg // 深色关闭：半透明深青底
+        !isDark && enabled -> goldLight // 浅色开启：深古铜实底，增强对比度
         else -> Color(0xFFFFFCF5).copy(alpha = 0.92f) // 浅色关闭：高不透明度暖象牙白底
     }
     val borderColor = when { // 根据深浅色及开关状态选择边框色
-        isDark && enabled -> Color(0xFFF0D396) // 深色开启：亮金描边
-        isDark && !enabled -> Color(0x55D6B26E) // 深色关闭：柔和金描边
+        isDark && enabled -> goldLight // 深色开启：亮金描边
+        isDark && !enabled -> goldMain.copy(alpha = 0.33f) // 深色关闭：柔和金描边
         !isDark && enabled -> Color(0xFF4A3309) // 浅色开启：深棕金描边
         else -> Color(0x99845E1C) // 浅色关闭：中深金描边
     }
     val textColor = when { // 根据深浅色及开关状态选择文字颜色
-        isDark && enabled -> Color(0xFFF0D396) // 深色开启：亮金字
+        isDark && enabled -> goldLight // 深色开启：亮金字
         isDark && !enabled -> Color(0xFFD7E3E7) // 深色关闭：浅青灰字
         !isDark && enabled -> Color(0xFFFFF8E7) // 浅色开启：暖白金字
-        else -> Color(0xFF152226) // 浅色关闭：深墨字
+        else -> inkPrimary // 浅色关闭：深墨字
     }
 
     // 【空间与布局说明】`Modifier` 自上而下生效：先 `clip` 裁出 `16.dp` 圆角，再填 `background`、画 `border`，最后用 `padding(horizontal = 10.dp, vertical = 5.dp)` 控制胶囊内部文字留白；`spacedBy(4.dp)` 控制内部元素间距。
@@ -221,6 +227,10 @@ private fun rememberLiveCompassData(trueNorthEnabled: Boolean = false): CompassD
                 context, Manifest.permission.RECORD_AUDIO // 目标权限：RECORD_AUDIO
             ) == PackageManager.PERMISSION_GRANTED // 与已授权常量比较
         )
+    }
+    // 标记当前页面是否处于前台活跃状态，用于控制麦克风在后台时停止采集
+    var isResumed by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
     // 保存罗盘与环境传感器数据状态，运行期未拿到有效读数前为 null；通过 copy(...) 更新会触发重组
     var data by remember { // 记住聚合后的罗盘与环境数据对象
@@ -299,6 +309,7 @@ private fun rememberLiveCompassData(trueNorthEnabled: Boolean = false): CompassD
     // 回到前台时同步权限状态，处理用户在系统设置中变更权限的情况
     DisposableEffect(lifecycleOwner, context) { // 随 lifecycleOwner 和 context 绑定生命周期观察
         val observer = LifecycleEventObserver { _, event -> // 创建生命周期事件观察者
+            isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
             if (event == Lifecycle.Event.ON_RESUME) { // 仅在页面进入前台恢复交互时同步权限
                 val audioGranted = ContextCompat.checkSelfPermission( // 重新检查录音权限
                     context, Manifest.permission.RECORD_AUDIO
@@ -488,6 +499,9 @@ private fun rememberLiveCompassData(trueNorthEnabled: Boolean = false): CompassD
         val orientation = FloatArray(3) // 欧拉角输出缓冲区
         // 标记是否已收到有效三轴磁场传感器读数
         var hasMagSample = false // 初始未收到磁场样本
+        // 按关键罗盘传感器分别记录精度健康状态，避免次要传感器精度抖动误判全局状态
+        var rotationHealthy = true // 旋转矢量传感器精度健康标志
+        var magneticHealthy = true // 磁场传感器精度健康标志
         // 标记方位角平滑滤波器是否已完成首次初始化
         var hasFilteredAzimuth = false // 初始未初始化平滑滤波器
         // 平滑后的方位角（0..360°），用于减轻传感器抖动
@@ -659,8 +673,19 @@ private fun rememberLiveCompassData(trueNorthEnabled: Boolean = false): CompassD
 
             // 当传感器精度状态发生变化时回调
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) { // 传感器精度变化回调
-                // 只要精度不是 SENSOR_STATUS_UNRELIABLE，即视为传感器状态正常
-                val healthy = accuracy != SensorManager.SENSOR_STATUS_UNRELIABLE // 判断是否可靠
+                // 仅在关键罗盘传感器（旋转矢量、磁场）精度变化时更新健康状态，避免次要传感器抖动误报
+                when (sensor?.type) {
+                    Sensor.TYPE_ROTATION_VECTOR -> {
+                        rotationHealthy = accuracy != SensorManager.SENSOR_STATUS_UNRELIABLE
+                    }
+
+                    Sensor.TYPE_MAGNETIC_FIELD -> {
+                        magneticHealthy = accuracy != SensorManager.SENSOR_STATUS_UNRELIABLE
+                    }
+
+                    else -> return
+                }
+                val healthy = rotationHealthy && magneticHealthy // 关键罗盘传感器均可靠时视为正常
                 if (healthy != data.sensorHealthy) { // 状态变化时更新 data
                     data = data.copy(sensorHealthy = healthy)
                 }
@@ -687,11 +712,11 @@ private fun rememberLiveCompassData(trueNorthEnabled: Boolean = false): CompassD
         }
     }
 
-    // 监听 hasAudioPermission 变化：一旦获得录音权限，启动协程采集麦克风音频并计算环境分贝（dB）
-    LaunchedEffect(hasAudioPermission) { // 录音权限变化时启动或停止音频采集协程
-        // 未授权时不启动采集，并确保声音数值为空以便展示“未授权”
-        if (!hasAudioPermission) { // 若未授权
-            if (data.soundDb != null) { // 已有分贝值则清空
+    // 监听 hasAudioPermission 与前台状态变化：仅在已授权且处于前台时采集麦克风分贝，退到后台及时停止释放
+    LaunchedEffect(hasAudioPermission, isResumed) { // 录音权限或前台状态变化时启动或停止音频采集协程
+        // 未授权或退居后台时不启动采集，避免后台持续占用麦克风与耗电
+        if (!hasAudioPermission || !isResumed) { // 若未授权或不在前台
+            if (!hasAudioPermission && data.soundDb != null) { // 未授权时清空分贝值
                 data = data.copy(soundDb = null)
             }
             return@LaunchedEffect // 结束当前协程
