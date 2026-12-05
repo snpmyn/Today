@@ -188,8 +188,7 @@ fun FengShuiScreen(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
+                    .weight(1f), contentAlignment = Alignment.Center
             ) {
                 // 为罗盘上方外部指示标、外圈光晕内边距及外边距留出纵向空间余量
                 val availH = (maxHeight - 20.dp).coerceAtLeast(0.dp)
@@ -753,8 +752,7 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
         horizontalArrangement = Arrangement.Center
     ) {
         BannerSideOrnament(
-            palette = palette,
-            modifier = Modifier.padding(end = padArrowEnd)
+            palette = palette, modifier = Modifier.padding(end = padArrowEnd)
         )
 
         Box(
@@ -851,8 +849,7 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
         }
 
         BannerSideOrnament(
-            palette = palette,
-            modifier = Modifier.padding(start = padArrowStart)
+            palette = palette, modifier = Modifier.padding(start = padArrowStart)
         )
     }
 }
@@ -864,23 +861,70 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
 private fun MetricsGridSection(
     data: CompassData, palette: SightlinePalette, modifier: Modifier = Modifier
 ) {
-    val soundLabel = when {
-        data.soundDb < 50f -> "安静"
-        data.soundDb < 70f -> "适中"
-        else -> "嘈杂"
+    val soundValueText = data.soundDb?.let { "%.1f".format(it) } ?: "--"
+    val soundLabel: String
+    val soundRatio: Float?
+    when {
+        !data.hasAudioPermission -> {
+            soundLabel = "未授权"
+            soundRatio = null
+        }
+
+        data.soundDb == null -> {
+            soundLabel = "--"
+            soundRatio = null
+        }
+
+        data.soundDb < 50f -> {
+            soundLabel = "安静"
+            soundRatio = ((data.soundDb - 20f) / 80f).coerceIn(0.1f, 1f)
+        }
+
+        data.soundDb < 70f -> {
+            soundLabel = "适中"
+            soundRatio = ((data.soundDb - 20f) / 80f).coerceIn(0.1f, 1f)
+        }
+
+        else -> {
+            soundLabel = "嘈杂"
+            soundRatio = ((data.soundDb - 20f) / 80f).coerceIn(0.1f, 1f)
+        }
     }
-    val magLabel = if (data.magneticField in 25f..65f) "正常" else "偏高"
+
+    val magValueText = data.magneticField?.let { "%.1f".format(it) } ?: "--"
+    val magLabel = when (data.magneticField) {
+        null -> "--"
+        in 25f..65f -> "正常"
+        else -> "偏高"
+    }
+    val magRatio = data.magneticField?.let { (it / 100f).coerceIn(0.1f, 1f) }
+
+    val lightValueText = data.lightLux?.let { "${it.roundToInt()}" } ?: "--"
     val lightLabel = when {
+        data.lightLux == null -> "--"
         data.lightLux < 100f -> "较暗"
         data.lightLux < 500f -> "明亮"
         else -> "强光"
     }
+    val lightRatio = data.lightLux?.let { (it / 600f).coerceIn(0.1f, 1f) }
+
+    val tiltValueText = data.tiltAngle?.let { "%.1f".format(it) } ?: "--"
     val tiltLabel = when {
+        data.tiltAngle == null -> "--"
         data.tiltAngle <= 3f -> "水平良好"
         data.tiltAngle <= 10f -> "轻微倾斜"
         else -> "倾斜较大"
     }
-    val tempLabel = if (data.temperatureC < 38f) "正常" else "偏热"
+
+    val altitudeValueText = data.altitudeMeters?.toString() ?: "--"
+    val altitudeLabel = if (data.altitudeMeters != null) "参考值" else "--"
+
+    val tempValueText = data.temperatureC?.let { "%.1f".format(it) } ?: "--"
+    val tempLabel = when {
+        data.temperatureC == null -> "--"
+        data.temperatureC < 38f -> "正常"
+        else -> "偏热"
+    }
 
     BoxWithConstraints(modifier = modifier) {
         val spacing = 8.dp
@@ -898,11 +942,11 @@ private fun MetricsGridSection(
                     iconColor = palette.greenOk,
                     accentColor = palette.redPointer,
                     label = "环境声音",
-                    value = "%.1f".format(data.soundDb),
+                    value = soundValueText,
                     unit = "dB",
                     status = soundLabel,
-                    statusColor = palette.greenOk,
-                    ratio = ((data.soundDb - 20f) / 80f).coerceIn(0.1f, 1f),
+                    statusColor = if (soundRatio != null) palette.greenOk else palette.inkSecondary,
+                    ratio = soundRatio,
                     barColor = palette.greenOk,
                     hasBar = true,
                     palette = palette,
@@ -913,11 +957,11 @@ private fun MetricsGridSection(
                     iconColor = palette.blueMag,
                     accentColor = palette.redPointer,
                     label = "磁场强度",
-                    value = "%.1f".format(data.magneticField),
+                    value = magValueText,
                     unit = "μT",
                     status = magLabel,
-                    statusColor = palette.blueMag,
-                    ratio = (data.magneticField / 100f).coerceIn(0.1f, 1f),
+                    statusColor = if (magRatio != null) palette.blueMag else palette.inkSecondary,
+                    ratio = magRatio,
                     barColor = palette.blueMag,
                     hasBar = true,
                     palette = palette,
@@ -928,11 +972,11 @@ private fun MetricsGridSection(
                     iconColor = palette.amberLight,
                     accentColor = palette.redPointer,
                     label = "环境光照",
-                    value = "${data.lightLux.roundToInt()}",
+                    value = lightValueText,
                     unit = "lx",
                     status = lightLabel,
-                    statusColor = palette.amberLight,
-                    ratio = (data.lightLux / 600f).coerceIn(0.1f, 1f),
+                    statusColor = if (lightRatio != null) palette.amberLight else palette.inkSecondary,
+                    ratio = lightRatio,
                     barColor = palette.amberLight,
                     hasBar = true,
                     palette = palette,
@@ -949,10 +993,10 @@ private fun MetricsGridSection(
                     iconColor = palette.greenOk,
                     accentColor = palette.redPointer,
                     label = "设备倾斜",
-                    value = "%.1f".format(data.tiltAngle),
+                    value = tiltValueText,
                     unit = "°",
                     status = tiltLabel,
-                    statusColor = palette.greenOk,
+                    statusColor = if (data.tiltAngle != null) palette.greenOk else palette.inkSecondary,
                     hasBar = false,
                     palette = palette,
                     modifier = Modifier.size(tileSize)
@@ -962,9 +1006,9 @@ private fun MetricsGridSection(
                     iconColor = palette.inkSecondary,
                     accentColor = palette.redPointer,
                     label = "海拔高度",
-                    value = "${data.altitudeMeters}",
+                    value = altitudeValueText,
                     unit = "m",
-                    status = "参考值",
+                    status = altitudeLabel,
                     statusColor = palette.inkSecondary,
                     hasBar = false,
                     palette = palette,
@@ -975,10 +1019,10 @@ private fun MetricsGridSection(
                     iconColor = palette.redPointer,
                     accentColor = palette.redPointer,
                     label = "设备温度",
-                    value = "%.1f".format(data.temperatureC),
+                    value = tempValueText,
                     unit = "℃",
                     status = tempLabel,
-                    statusColor = palette.greenOk,
+                    statusColor = if (data.temperatureC != null) palette.greenOk else palette.inkSecondary,
                     hasBar = false,
                     palette = palette,
                     modifier = Modifier.size(tileSize)
@@ -1127,7 +1171,7 @@ private fun MetricTile(
     hasBar: Boolean,
     palette: SightlinePalette,
     modifier: Modifier = Modifier,
-    ratio: Float = 0f,
+    ratio: Float? = null,
     barColor: Color = Color.Transparent
 ) {
     val density = LocalDensity.current
@@ -1139,7 +1183,7 @@ private fun MetricTile(
     val padTileV = dimensionResource(R.dimen.dp_8)
 
     val totalBars = 8
-    val litBars = (ratio * totalBars).roundToInt().coerceIn(1, totalBars)
+    val litBars = ratio?.let { (it * totalBars).roundToInt().coerceIn(1, totalBars) } ?: 0
 
     Column(
         modifier = modifier

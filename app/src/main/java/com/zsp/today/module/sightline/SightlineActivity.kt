@@ -117,11 +117,6 @@ private fun rememberLiveCompassData(): CompassData {
     // 获取当前 Compose 组合环境对应的 Android Context
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    // 保存罗盘与环境传感器数据状态，初始值为 CompassData 默认值；通过 copy(...) 更新会触发重组
-    var data by remember { mutableStateOf(CompassData()) }
-    // 标记是否已收到有效的环境温度传感器读数，收到后不再被电池温度覆盖
-    var hasAmbientTemp by remember { mutableStateOf(false) }
-    val latestHasAmbientTemp by rememberUpdatedState(hasAmbientTemp)
     // 保存麦克风录音权限状态，初始根据当前 Context 检查 RECORD_AUDIO 是否已授权
     var hasAudioPermission by remember {
         mutableStateOf(
@@ -130,6 +125,23 @@ private fun rememberLiveCompassData(): CompassData {
             ) == PackageManager.PERMISSION_GRANTED
         )
     }
+    // 保存罗盘与环境传感器数据状态，运行期未拿到有效读数前为 null；通过 copy(...) 更新会触发重组
+    var data by remember {
+        mutableStateOf(
+            CompassData(
+                tiltAngle = null,
+                magneticField = null,
+                lightLux = null,
+                altitudeMeters = null,
+                temperatureC = null,
+                soundDb = null,
+                hasAudioPermission = hasAudioPermission
+            )
+        )
+    }
+    // 标记是否已收到有效的环境温度传感器读数，收到后不再被电池温度覆盖
+    var hasAmbientTemp by remember { mutableStateOf(false) }
+    val latestHasAmbientTemp by rememberUpdatedState(hasAmbientTemp)
     // 保存精确定位权限状态，用于获取真实海拔高度与经纬度磁偏角
     var hasFineLocationPermission by remember {
         mutableStateOf(
@@ -157,16 +169,20 @@ private fun rememberLiveCompassData(): CompassData {
             GeomagneticField(
                 loc.latitude.toFloat(),
                 loc.longitude.toFloat(),
-                if (loc.hasAltitude()) loc.altitude.toFloat() else data.altitudeMeters.toFloat(),
+                if (loc.hasAltitude()) loc.altitude.toFloat() else (data.altitudeMeters
+                    ?: 0).toFloat(),
                 System.currentTimeMillis()
             ).declination
         })
 
-    // 注册运行时权限请求启动器，当用户处理授权弹窗后更新 hasAudioPermission 状态
+    // 注册运行时权限请求启动器，当用户处理授权弹窗后更新 hasAudioPermission 与音贝可用态
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasAudioPermission = granted
+        data = data.copy(
+            hasAudioPermission = granted, soundDb = if (granted) data.soundDb else null
+        )
     }
 
     // 注册多权限请求启动器，申请定位权限以获取真实海拔高度与磁偏角
@@ -190,8 +206,12 @@ private fun rememberLiveCompassData(): CompassData {
                 val audioGranted = ContextCompat.checkSelfPermission(
                     context, Manifest.permission.RECORD_AUDIO
                 ) == PackageManager.PERMISSION_GRANTED
-                if (audioGranted != hasAudioPermission) {
+                if (audioGranted != hasAudioPermission || data.hasAudioPermission != audioGranted) {
                     hasAudioPermission = audioGranted
+                    data = data.copy(
+                        hasAudioPermission = audioGranted,
+                        soundDb = if (audioGranted) data.soundDb else null
+                    )
                 }
 
                 val fineGranted = ContextCompat.checkSelfPermission(
@@ -455,7 +475,8 @@ private fun rememberLiveCompassData(): CompassData {
                         if (now - lastUpdateMs >= 16L) {
                             val azChanged =
                                 abs(shortestAngleDiff(data.azimuth, smoothedAzimuth)) >= 0.25f
-                            val tiltChanged = roundedTilt != data.tiltAngle
+                            val tiltChanged =
+                                data.tiltAngle == null || roundedTilt != data.tiltAngle
                             if (azChanged || tiltChanged) {
                                 lastUpdateMs = now
                                 data = data.copy(
@@ -542,8 +563,13 @@ private fun rememberLiveCompassData(): CompassData {
 
     // 监听 hasAudioPermission 变化：一旦获得录音权限，启动协程采集麦克风音频并计算环境分贝（dB）
     LaunchedEffect(hasAudioPermission) {
-        // 未授权时不启动采集
-        if (!hasAudioPermission) return@LaunchedEffect
+        // 未授权时不启动采集，并确保声音数值为空以便展示“未授权”
+        if (!hasAudioPermission) {
+            if (data.soundDb != null) {
+                data = data.copy(soundDb = null)
+            }
+            return@LaunchedEffect
+        }
         // 切换到 IO 调度器执行阻塞式的音频读取与均方根（RMS）计算
         withContext(Dispatchers.IO) {
             // 采样率 16000Hz
@@ -552,10 +578,15 @@ private fun rememberLiveCompassData(): CompassData {
             val minBuf = AudioRecord.getMinBufferSize(
                 sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
             )
-            // 若返回的缓冲区大小无效（<= 0），直接结束协程
-            if (minBuf <= 0) return@withContext
+            // 若返回的缓冲区大小无效（<= 0），保持 soundDb 为 null（UI 展示 --）并退出
+            if (minBuf <= 0) {
+                withContext(Dispatchers.Main) {
+                    data = data.copy(soundDb = null)
+                }
+                return@withContext
+            }
 
-            // 初始化 AudioRecord 实例；若因权限等原因抛出 SecurityException 则安全退出
+            // 初始化 AudioRecord 实例；若因权限等原因抛出 SecurityException 则保持 soundDb 为 null 并退出
             val recorder = try {
                 AudioRecord(
                     MediaRecorder.AudioSource.MIC,
@@ -565,12 +596,18 @@ private fun rememberLiveCompassData(): CompassData {
                     minBuf * 2
                 )
             } catch (_: SecurityException) {
+                withContext(Dispatchers.Main) {
+                    data = data.copy(soundDb = null)
+                }
                 return@withContext
             }
 
-            // 检查 AudioRecord 是否初始化成功，未成功则释放资源并退出
+            // 检查 AudioRecord 是否初始化成功，未成功则释放资源并保持 soundDb 为 null（UI 展示 --）
             if (recorder.state != AudioRecord.STATE_INITIALIZED) {
                 recorder.release()
+                withContext(Dispatchers.Main) {
+                    data = data.copy(soundDb = null)
+                }
                 return@withContext
             }
 
