@@ -1087,13 +1087,13 @@ private fun MetricsGridSection(
                 )
                 MetricTile( // 卡片 5：海拔高度
                     glyphType = MetricGlyphType.MOUNTAIN,
-                    iconColor = palette.inkSecondary,
+                    iconColor = palette.goldMain,
                     accentColor = palette.redPointer,
                     label = "海拔高度",
                     value = altitudeValueText,
                     unit = "m",
                     status = altitudeLabel,
-                    statusColor = palette.inkSecondary,
+                    statusColor = if (data.altitudeMeters != null) palette.goldMain else palette.inkSecondary,
                     hasBar = false,
                     palette = palette,
                     modifier = Modifier.size(tileSize)
