@@ -250,8 +250,8 @@ private fun CompassWheelSection(
         ), label = "wheel_angle"
     )
     val textMeasurer = rememberTextMeasurer()
-    val degBucket = remember(azimuth) { normalizeAzimuthDeg(azimuth).roundToInt() % 360 }
-    val activeSector = remember(degBucket) { resolveBaguaSector(degBucket.toFloat()) }
+    val normalizedAzimuth = remember(azimuth) { normalizeAzimuthDeg(azimuth) }
+    val activeSector = remember(normalizedAzimuth) { resolveBaguaSector(normalizedAzimuth) }
 
     val cardinalLabels = remember(palette) {
         mapOf(
@@ -740,8 +740,8 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
     val padArrowStart = dimensionResource(R.dimen.dp_6)
     val padBannerH = dimensionResource(R.dimen.dp_18)
 
-    val degBucket = remember(azimuth) { normalizeAzimuthDeg(azimuth).roundToInt() % 360 }
-    val summary = remember(degBucket) { calculateDirectionSummary(degBucket.toFloat()) }
+    val normalizedAzimuth = remember(azimuth) { normalizeAzimuthDeg(azimuth) }
+    val summary = remember(normalizedAzimuth) { calculateDirectionSummary(normalizedAzimuth) }
     val parts = summary.directionText.split(" ")
 
     Row(
@@ -892,9 +892,10 @@ private fun MetricsGridSection(
     }
 
     val magValueText = data.magneticField?.let { "%.1f".format(it) } ?: "--"
-    val magLabel = when (data.magneticField) {
-        null -> "--"
-        in 25f..65f -> "正常"
+    val magLabel = when {
+        data.magneticField == null -> "--"
+        data.magneticField < 25f -> "偏低"
+        data.magneticField <= 65f -> "正常"
         else -> "偏高"
     }
     val magRatio = data.magneticField?.let { (it / 100f).coerceIn(0.1f, 1f) }

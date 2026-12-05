@@ -127,10 +127,10 @@ fun calculateDirectionSummary(rawAzimuth: Float): DirectionSummary {
     }
 
     val sittingAndFacing = when {
-        norm !in 45f..<315f -> "坐北朝南"
-        norm < 135f -> "坐东朝西"
-        norm < 225f -> "坐南朝北"
-        else -> "坐西朝东"
+        norm !in 45f..<315f -> "坐南朝北"
+        norm < 135f -> "坐西朝东"
+        norm < 225f -> "坐北朝南"
+        else -> "坐东朝西"
     }
 
     val sector = resolveBaguaSector(rawAzimuth)
