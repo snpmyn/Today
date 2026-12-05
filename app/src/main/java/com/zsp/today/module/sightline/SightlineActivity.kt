@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -97,20 +98,10 @@ class SightlineActivity : AppCompatActivity() {
             var trueNorthEnabled by remember { mutableStateOf(false) }
             // 订阅并获取实时变化的罗盘与环境传感器数据快照
             val compassData = rememberLiveCompassData(trueNorthEnabled = trueNorthEnabled)
-            Box(modifier = Modifier.fillMaxSize()) {
-                // 渲染风水罗盘主界面，传入实时数据与点击设置 / 返回按钮时的回调（当前关闭 Activity）
-                FengShuiScreen(
-                    data = compassData
-                )
-                TrueNorthToggleChip(
-                    enabled = trueNorthEnabled,
-                    onToggle = { trueNorthEnabled = !trueNorthEnabled },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .systemBarsPadding()
-                        .padding(top = 16.dp, end = 16.dp)
-                )
-            }
+            SightlineContent(
+                compassData = compassData,
+                trueNorthEnabled = trueNorthEnabled,
+                onToggleTrueNorth = { trueNorthEnabled = !trueNorthEnabled })
         }
     }
 
@@ -125,6 +116,29 @@ class SightlineActivity : AppCompatActivity() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.isAppearanceLightStatusBars = !isDark
         controller.isAppearanceLightNavigationBars = !isDark
+    }
+}
+
+@Composable
+private fun SightlineContent(
+    compassData: CompassData,
+    trueNorthEnabled: Boolean,
+    onToggleTrueNorth: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        // 渲染风水罗盘主界面，传入实时数据与点击设置 / 返回按钮时的回调（当前关闭 Activity）
+        FengShuiScreen(
+            data = compassData
+        )
+        TrueNorthToggleChip(
+            enabled = trueNorthEnabled,
+            onToggle = onToggleTrueNorth,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .systemBarsPadding()
+                .padding(top = 16.dp, end = 16.dp)
+        )
     }
 }
 
@@ -734,4 +748,32 @@ private fun rememberLiveCompassData(trueNorthEnabled: Boolean = false): CompassD
 
     // 返回最新的罗盘与环境传感器数据快照
     return data
+}
+
+@Preview(
+    name = "DarkOff",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+    widthDp = 390,
+    heightDp = 844,
+    showSystemUi = false
+)
+@Composable
+private fun SightlineActivityDarkOffPreview() {
+    SightlineContent(
+        compassData = CompassData(azimuth = 12f), trueNorthEnabled = false, onToggleTrueNorth = {})
+}
+
+@Preview(
+    name = "LightOn",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_NO,
+    widthDp = 390,
+    heightDp = 844,
+    showSystemUi = false
+)
+@Composable
+private fun SightlineActivityLightOnPreview() {
+    SightlineContent(
+        compassData = CompassData(azimuth = 12f), trueNorthEnabled = true, onToggleTrueNorth = {})
 }
