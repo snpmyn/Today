@@ -228,7 +228,7 @@ fun FengShuiScreen(
 }
 
 /**
- * 罗盘转盘组件：由外圈双金环及金属刻槽修饰、随方位角旋转的表盘图层（1° 细刻度、四正/角度环、自下而上三爻与卦名环）
+ * 罗盘转盘组件：由外圈双金环及金属刻槽修饰、随方位角旋转的表盘图层（1° 细刻度、四正/角度环、二十四山环、自下而上三爻与卦名环）
  * 以及中心固定的立体双色指针（含轻微投影）与轴座组成。
  *
  * @param azimuth 当前方位角（单位：度，0° 为正北，顺时针递增）
@@ -242,7 +242,8 @@ private fun CompassWheelSection(
     val density = LocalDensity.current
     val spCardinal = with(density) { dimensionResource(R.dimen.sp_13).toSp() }
     val spDegree = with(density) { dimensionResource(R.dimen.sp_11).toSp() }
-    val spBagua = with(density) { dimensionResource(R.dimen.sp_14).toSp() }
+    val spMountain = with(density) { dimensionResource(R.dimen.sp_11).toSp() }
+    val spBagua = with(density) { dimensionResource(R.dimen.sp_11).toSp() }
 
     val rotationAngle by animateFloatAsState(
         targetValue = -azimuth, animationSpec = spring(
@@ -252,6 +253,8 @@ private fun CompassWheelSection(
     val textMeasurer = rememberTextMeasurer()
     val normalizedAzimuth = remember(azimuth) { normalizeAzimuthDeg(azimuth) }
     val activeSector = remember(normalizedAzimuth) { resolveBaguaSector(normalizedAzimuth) }
+    val activeMountain =
+        remember(normalizedAzimuth) { resolveTwentyFourMountain(normalizedAzimuth) }
 
     val cardinalLabels = remember(palette) {
         mapOf(
@@ -280,6 +283,18 @@ private fun CompassWheelSection(
                     color = palette.goldLight.copy(alpha = 0.90f),
                     fontSize = spDegree,
                     fontWeight = FontWeight.Medium
+                )
+            )
+        }
+    }
+    val mountainLayouts = remember(textMeasurer, spMountain, palette, activeMountain) {
+        TwentyFourMountains.associate { mountain ->
+            val isActive = mountain.centerAngle == activeMountain.centerAngle
+            mountain.centerAngle to textMeasurer.measure(
+                text = mountain.name, style = TextStyle(
+                    color = if (isActive) palette.goldLight else palette.goldMain.copy(alpha = 0.88f),
+                    fontSize = spMountain,
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium
                 )
             )
         }
@@ -399,12 +414,15 @@ private fun CompassWheelSection(
 
                 // 环带半径定义：
                 // 0.942R .. 0.908R：刻度环
-                // 0.908R .. 0.755R：方位字与角度数字环（径向中心 0.8315R）
-                // 0.755R .. 0.450R：八卦爻象与卦名环（径向中心 0.6025R）
+                // 0.908R .. 0.785R：方位字与角度数字环（径向中心 0.8465R）
+                // 0.785R .. 0.675R：二十四山环（径向中心 0.730R）
+                // 0.675R .. 0.450R：八卦爻象与卦名环（径向中心 0.5625R）
                 // 0.450R .. 0.330R：内二环；0.330R 以内：内一环
                 val tickOuterR = radius * 0.938f
-                val labelRingCenterR = radius * 0.8315f
-                val guaRingCenterR = radius * 0.6025f
+                val labelRingCenterR = radius * 0.8465f
+                val mountainOuterR = radius * 0.785f
+                val mountainRingCenterR = radius * 0.730f
+                val guaRingCenterR = radius * 0.5625f
                 val innerTwoR = radius * 0.450f
                 val innerOneR = radius * 0.330f
 
@@ -422,8 +440,14 @@ private fun CompassWheelSection(
                     style = Stroke(width = 0.6.dp.toPx())
                 )
                 drawCircle(
+                    color = palette.goldMain.copy(alpha = 0.62f),
+                    radius = mountainOuterR,
+                    center = center,
+                    style = Stroke(width = 1.1.dp.toPx())
+                )
+                drawCircle(
                     color = palette.goldMain.copy(alpha = 0.76f),
-                    radius = radius * 0.755f,
+                    radius = radius * 0.675f,
                     center = center,
                     style = Stroke(width = 1.4.dp.toPx())
                 )
@@ -501,6 +525,33 @@ private fun CompassWheelSection(
                     }
                 }
 
+                // 二十四山二十四格：每15°一山，绘制分隔线与山名
+                TwentyFourMountains.forEach { mountain ->
+                    val isActiveMountain = mountain.centerAngle == activeMountain.centerAngle
+                    val boundaryDeg = mountain.centerAngle - 7.5f
+                    val boundaryRad = Math.toRadians((boundaryDeg - 90).toDouble())
+                    drawLine(
+                        color = if (isActiveMountain) palette.goldLight.copy(alpha = 0.78f)
+                        else palette.goldMain.copy(alpha = 0.42f), start = Offset(
+                            center.x + cos(boundaryRad).toFloat() * radius * 0.675f,
+                            center.y + sin(boundaryRad).toFloat() * radius * 0.675f
+                        ), end = Offset(
+                            center.x + cos(boundaryRad).toFloat() * mountainOuterR,
+                            center.y + sin(boundaryRad).toFloat() * mountainOuterR
+                        ), strokeWidth = if (isActiveMountain) 1.1.dp.toPx() else 0.75.dp.toPx()
+                    )
+
+                    val mountainMeasured = mountainLayouts.getValue(mountain.centerAngle)
+                    rotate(degrees = mountain.centerAngle, pivot = center) {
+                        drawText(
+                            textLayoutResult = mountainMeasured, topLeft = Offset(
+                                center.x - mountainMeasured.size.width / 2f,
+                                center.y - mountainRingCenterR - mountainMeasured.size.height / 2f
+                            )
+                        )
+                    }
+                }
+
                 // 八卦八宫：径向分隔线 + 自下而上三爻 + 卦名
                 BaguaSectors.forEach { sector ->
                     val isHighlighted = sector.name == activeSector.name
@@ -512,22 +563,22 @@ private fun CompassWheelSection(
                             center.x + cos(boundaryRad).toFloat() * innerTwoR,
                             center.y + sin(boundaryRad).toFloat() * innerTwoR
                         ), end = Offset(
-                            center.x + cos(boundaryRad).toFloat() * radius * 0.755f,
-                            center.y + sin(boundaryRad).toFloat() * radius * 0.755f
+                            center.x + cos(boundaryRad).toFloat() * radius * 0.785f,
+                            center.y + sin(boundaryRad).toFloat() * radius * 0.785f
                         ), strokeWidth = if (isHighlighted) 1.3.dp.toPx() else 1.dp.toPx()
                     )
 
                     rotate(degrees = sector.centerAngle, pivot = center) {
-                        val yaoWidth = 24.dp.toPx()
-                        val yaoGap = 5.6.dp.toPx()
-                        val strokeH = 2.4.dp.toPx()
+                        val yaoWidth = 17.dp.toPx()
+                        val yaoGap = 3.8.dp.toPx()
+                        val strokeH = 1.7.dp.toPx()
                         val yaoVisualHeight = 2 * yaoGap + strokeH
-                        val groupGap = 4.2.dp.toPx()
+                        val groupGap = 2.4.dp.toPx()
 
                         val guaMeasured = baguaLayouts.getValue(sector.name)
-                        val textVisualHeight = guaMeasured.size.height.toFloat() * 0.82f
+                        val textVisualHeight = guaMeasured.size.height.toFloat() * 0.80f
                         val textTopOffset =
-                            (guaMeasured.size.height.toFloat() - textVisualHeight) * 0.45f
+                            (guaMeasured.size.height.toFloat() - textVisualHeight) * 0.50f
 
                         val totalVisualHeight = yaoVisualHeight + groupGap + textVisualHeight
                         val targetCenterY = center.y - guaRingCenterR
@@ -825,7 +876,7 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
                             modifier = Modifier.size(width = 14.dp, height = 11.dp)
                         )
                         Text(
-                            text = "${summary.guaName} · 五行属${summary.element}",
+                            text = "${summary.guaName} · ${summary.mountainName} · 五行属${summary.element}",
                             color = palette.goldLight,
                             fontSize = spBadge,
                             fontWeight = FontWeight.SemiBold,

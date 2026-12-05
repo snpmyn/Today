@@ -46,10 +46,15 @@ data class BaguaSector(
     }
 }
 
+data class TwentyFourMountain(
+    val name: String, val centerAngle: Float, val guaName: String, val element: String
+)
+
 data class DirectionSummary(
     val directionText: String,
     val sittingAndFacing: String,
     val guaName: String,
+    val mountainName: String,
     val element: String,
     val linesFromBottom: IntArray,
     val motto: String,
@@ -58,7 +63,7 @@ data class DirectionSummary(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is DirectionSummary) return false
-        return directionText == other.directionText && sittingAndFacing == other.sittingAndFacing && guaName == other.guaName && element == other.element && linesFromBottom.contentEquals(
+        return directionText == other.directionText && sittingAndFacing == other.sittingAndFacing && guaName == other.guaName && mountainName == other.mountainName && element == other.element && linesFromBottom.contentEquals(
             other.linesFromBottom
         ) && motto == other.motto && advice == other.advice
     }
@@ -67,6 +72,7 @@ data class DirectionSummary(
         var result = directionText.hashCode()
         result = 31 * result + sittingAndFacing.hashCode()
         result = 31 * result + guaName.hashCode()
+        result = 31 * result + mountainName.hashCode()
         result = 31 * result + element.hashCode()
         result = 31 * result + linesFromBottom.contentHashCode()
         result = 31 * result + motto.hashCode()
@@ -87,6 +93,34 @@ val BaguaSectors: List<BaguaSector> = listOf(
     BaguaSector("乾", 315f, intArrayOf(1, 1, 1), "天", "刚健自强 · 统御全局", "宜决断 · 忌懈怠")
 )
 
+// 二十四山顺时针排布（0°子山起每15°一山，每山覆盖 [centerAngle - 7.5°, centerAngle + 7.5°)）
+val TwentyFourMountains: List<TwentyFourMountain> = listOf(
+    TwentyFourMountain("子", 0f, "坎", "水"),
+    TwentyFourMountain("癸", 15f, "坎", "水"),
+    TwentyFourMountain("丑", 30f, "艮", "土"),
+    TwentyFourMountain("艮", 45f, "艮", "土"),
+    TwentyFourMountain("寅", 60f, "艮", "木"),
+    TwentyFourMountain("甲", 75f, "震", "木"),
+    TwentyFourMountain("卯", 90f, "震", "木"),
+    TwentyFourMountain("乙", 105f, "震", "木"),
+    TwentyFourMountain("辰", 120f, "巽", "土"),
+    TwentyFourMountain("巽", 135f, "巽", "木"),
+    TwentyFourMountain("巳", 150f, "巽", "火"),
+    TwentyFourMountain("丙", 165f, "离", "火"),
+    TwentyFourMountain("午", 180f, "离", "火"),
+    TwentyFourMountain("丁", 195f, "离", "火"),
+    TwentyFourMountain("未", 210f, "坤", "土"),
+    TwentyFourMountain("坤", 225f, "坤", "土"),
+    TwentyFourMountain("申", 240f, "坤", "金"),
+    TwentyFourMountain("庚", 255f, "兑", "金"),
+    TwentyFourMountain("酉", 270f, "兑", "金"),
+    TwentyFourMountain("辛", 285f, "兑", "金"),
+    TwentyFourMountain("戌", 300f, "乾", "土"),
+    TwentyFourMountain("乾", 315f, "乾", "金"),
+    TwentyFourMountain("亥", 330f, "乾", "水"),
+    TwentyFourMountain("壬", 345f, "坎", "水")
+)
+
 fun normalizeAzimuthDeg(rawAzimuth: Float): Float = (((rawAzimuth % 360f) + 360f) % 360f)
 
 fun resolveBaguaSector(rawAzimuth: Float): BaguaSector {
@@ -95,6 +129,14 @@ fun resolveBaguaSector(rawAzimuth: Float): BaguaSector {
     val shifted = (norm + 22.5f) % 360f
     val index = (shifted / 45f).toInt().coerceIn(0, BaguaSectors.lastIndex)
     return BaguaSectors[index]
+}
+
+fun resolveTwentyFourMountain(rawAzimuth: Float): TwentyFourMountain {
+    val norm = normalizeAzimuthDeg(rawAzimuth)
+    // 每山覆盖 [centerAngle - 7.5°, centerAngle + 7.5°)，0°子山需处理 352.5°..360° 环绕
+    val shifted = (norm + 7.5f) % 360f
+    val index = (shifted / 15f).toInt().coerceIn(0, TwentyFourMountains.lastIndex)
+    return TwentyFourMountains[index]
 }
 
 /*fun calculateDirectionInfo(rawAzimuth: Float): Pair<String, String> {
@@ -134,10 +176,12 @@ fun calculateDirectionSummary(rawAzimuth: Float): DirectionSummary {
     }
 
     val sector = resolveBaguaSector(rawAzimuth)
+    val mountain = resolveTwentyFourMountain(rawAzimuth)
     return DirectionSummary(
         directionText = directionText,
         sittingAndFacing = "当前朝向 · $sittingAndFacing",
         guaName = "${sector.name}卦",
+        mountainName = "${mountain.name}山",
         element = sector.element,
         linesFromBottom = sector.linesFromBottom,
         motto = sector.motto,
