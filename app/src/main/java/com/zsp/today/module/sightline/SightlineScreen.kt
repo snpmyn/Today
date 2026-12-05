@@ -214,7 +214,7 @@ fun FengShuiScreen(
                 contentAlignment = Alignment.Center // 内部居中
             ) {
                 DirectionBannerSection( // 渲染朝向与卦象横幅
-                    azimuth = data.azimuth, palette = palette // 传入当前方位角与调色板
+                    data = data, palette = palette // 传入当前传感器数据与调色板
                 )
             }
 
@@ -807,7 +807,7 @@ private fun BannerSideOrnament(
  * 朝向与卦象显示横幅组件，按内容高度自适应撑开避免小屏或大字号下末行裁切
  */
 @Composable // 朝向与卦象信息横幅组件
-private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
+private fun DirectionBannerSection(data: CompassData, palette: SightlinePalette) {
     val density = LocalDensity.current // 获取像素密度
     val spDirName = with(density) { dimensionResource(R.dimen.sp_21).toSp() } // 方位名称字号
     val spDirAngle = with(density) { dimensionResource(R.dimen.sp_25).toSp() } // 角度数字字号
@@ -817,10 +817,22 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
     val padArrowStart = dimensionResource(R.dimen.dp_6) // 横幅与右侧装饰间距
     val padBannerH = dimensionResource(R.dimen.dp_18) // 横幅内部左右水平内边距
 
-    val normalizedAzimuth = remember(azimuth) { normalizeAzimuthDeg(azimuth) } // 归一化方位角
+    val normalizedAzimuth = remember(data.azimuth) { normalizeAzimuthDeg(data.azimuth) } // 归一化方位角
     val summary =
         remember(normalizedAzimuth) { calculateDirectionSummary(normalizedAzimuth) } // 计算当前方向与卦象汇总
     val parts = summary.directionText.split(" ") // 将“方向名称 角度°”拆分为两部分
+    // 磁场偏高、倾斜过大或传感器状态异常时，第四行优先提示校准以免受干扰误判坐向
+    val hasMagWarning = data.magneticField?.let { it > 65f } == true // 磁场超过 65 μT 视为偏高干扰
+    val hasTiltWarning = data.tiltAngle?.let { it > 10f } == true // 倾斜角超过 10° 视为倾斜较大
+    val calibrationText = when { // 按优先级生成第四行校准提示或山卦五行对照
+        !data.sensorHealthy -> "传感器状态异常 · 慎作定盘" // 传感器精度不可靠时提示
+        hasMagWarning && hasTiltWarning -> "磁扰偏高且倾斜 · 慎作定盘" // 磁场与倾斜同时异常时提示
+        hasMagWarning -> "磁场偏高 · 远离金属定盘" // 磁场偏高时提示远离金属
+        hasTiltWarning -> "机身倾斜较大 · 放平定盘" // 机身倾斜较大时提示放平
+        else -> summary.motto // 正常状态下展示山位与卦象五行对照
+    }
+    val fourthLineColor = // 根据是否处于校准提醒切换第四行文字颜色
+        if (!data.sensorHealthy || hasMagWarning || hasTiltWarning) palette.redPointer else palette.inkSecondary
 
     // 【空间与布局说明】横幅整体占父宽 `0.92f` 留出两侧余白；中间卡片用 `.weight(1f)` 吃掉两侧装饰与间距外的全部横向空间，`wrapContentHeight()` 让高度随 4 行内容自动撑开。
     Row( // 横幅整体水平容器（左右装饰 + 中间卡片）
@@ -849,7 +861,7 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
             Column( // 卡片内四行信息垂直排列
                 modifier = Modifier.wrapContentHeight(), // 高度随子项自适应
                 horizontalAlignment = Alignment.CenterHorizontally, // 水平居中
-                verticalArrangement = Arrangement.spacedBy(4.dp) // 各行间距 4.dp
+                verticalArrangement = Arrangement.spacedBy(6.dp) // 各行间距 6.dp
             ) {
                 Row( // 第一行：朝向名称 + 角度值
                     verticalAlignment = Alignment.CenterVertically,
@@ -878,8 +890,8 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
                     }
                 }
 
-                Text( // 第二行：宜忌提示
-                    text = summary.advice,
+                Text( // 第二行：坐向与当前山位偏转度
+                    text = summary.sittingAndFacing,
                     color = palette.goldMain,
                     fontSize = spSub,
                     fontWeight = FontWeight.Medium,
@@ -917,9 +929,9 @@ private fun DirectionBannerSection(azimuth: Float, palette: SightlinePalette) {
                     }
                 }
 
-                Text( // 第四行：当前坐向与箴言
-                    text = "${summary.sittingAndFacing} · ${summary.motto}",
-                    color = palette.inkSecondary,
+                Text( // 第四行：山卦五行对照或定盘校准状态
+                    text = calibrationText,
+                    color = fourthLineColor,
                     fontSize = spSub,
                     textAlign = TextAlign.Center,
                     maxLines = 1,

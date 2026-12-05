@@ -1,12 +1,12 @@
 package com.zsp.today.module.sightline // 声明当前文件所属的包名
+import kotlin.math.abs // 导入绝对值函数，用于计算山位偏转角度
+import kotlin.math.roundToInt // 导入浮点数四舍五入为 Int 的函数
 
 /**
  * Created on 2026/12/3.
  * @author 郑少鹏
  * @desc
  */
-import kotlin.math.roundToInt // 导入浮点数四舍五入为 Int 的函数
-
 data class CompassData( // 聚合罗盘姿态与环境传感器读数的数据类
     val azimuth: Float = 12f, // 方位角（0°~360°，0° 为正北，顺时针递增）
     val tiltAngle: Float? = 1.8f, // 设备综合倾斜角（0°~90°），未获取到时为 null
@@ -55,13 +55,13 @@ data class TwentyFourMountain( // 表示二十四山中某一山的数据模型
 
 data class DirectionSummary( // 表示当前方位计算结果的汇总数据模型
     val directionText: String, // 朝向与角度文本（如“北偏东 12°”）
-    val sittingAndFacing: String, // 坐向说明（如“当前朝向 · 坐南朝北”）
+    val sittingAndFacing: String, // 坐向与山位偏转说明（如“坐午向子 · 偏东 3°”）
     val guaName: String, // 当前所处卦名（如“坎卦”）
     val mountainName: String, // 当前所处山名（如“子山”）
     val element: String, // 当前卦象五行（如“水”）
     val linesFromBottom: IntArray, // 当前卦象自下而上的三爻数组
-    val motto: String, // 当前卦象箴言
-    val advice: String // 当前卦象宜忌
+    val motto: String, // 山卦五行对照或参象象义说明
+    val advice: String // 宜忌提示文案
 ) {
     override fun equals(other: Any?): Boolean { // 因包含 IntArray，重写 equals 按内容比较
         if (this === other) return true // 同一实例返回 true
@@ -201,23 +201,27 @@ fun calculateDirectionSummary(rawAzimuth: Float): DirectionSummary { // 计算�
         else -> "北偏西 ${(360f - norm).roundToInt().coerceAtLeast(1)}°" // 317°..<354.5° 判定为北偏西多少度
     }
 
-    val sittingAndFacing = when { // 按四大象限区间判定坐向
-        norm !in 45f..<315f -> "坐南朝北" // 北向象限
-        norm < 135f -> "坐西朝东" // 东向象限
-        norm < 225f -> "坐北朝南" // 南向象限
-        else -> "坐东朝西" // 西向象限
-    }
-
     val sector = resolveBaguaSector(rawAzimuth) // 解析当前八卦宫位
     val mountain = resolveTwentyFourMountain(rawAzimuth) // 解析当前二十四山
+    val oppositeMountain = resolveTwentyFourMountain(norm + 180f) // 解析 180° 对向山位作为坐山
+    // 计算当前方位相对所在山位中心线的有向偏移角（-7.5°..+7.5°，正数为顺时针偏东，负数为逆时针偏西）
+    val signedOffset = ((norm - mountain.centerAngle + 540f) % 360f) - 180f // 跨 0° 安全的有向角差
+    val offsetDeg = abs(signedOffset).roundToInt() // 取整后的偏转绝对度数
+    val offsetText = when { // 按偏转角生成当前山位内的居中/偏转描述
+        offsetDeg == 0 -> "正中" // 接近山位中心线时显示正中
+        signedOffset > 0f -> "偏东 ${offsetDeg}°" // 顺时针偏离中心线为偏东
+        else -> "偏西 ${offsetDeg}°" // 逆时针偏离中心线为偏西
+    }
+    val elementRelationText = "山属${mountain.element} · 卦属${sector.element}" // 山位五行与卦象五行对照说明
+
     return DirectionSummary( // 组装并返回 DirectionSummary
         directionText = directionText,
-        sittingAndFacing = "当前朝向 · $sittingAndFacing",
+        sittingAndFacing = "坐${oppositeMountain.name}向${mountain.name} · $offsetText",
         guaName = "${sector.name}卦",
         mountainName = "${mountain.name}山",
         element = sector.element,
         linesFromBottom = sector.linesFromBottom,
-        motto = sector.motto,
+        motto = elementRelationText,
         advice = sector.advice
     )
 }
