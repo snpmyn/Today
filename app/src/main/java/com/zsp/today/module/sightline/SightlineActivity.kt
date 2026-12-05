@@ -108,7 +108,7 @@ class SightlineActivity : AppCompatActivity() {
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .systemBarsPadding()
-                        .padding(top = 12.dp, end = 16.dp)
+                        .padding(top = 16.dp, end = 16.dp)
                 )
             }
         }
