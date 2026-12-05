@@ -30,6 +30,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -38,8 +49,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -75,12 +93,24 @@ class SightlineActivity : AppCompatActivity() {
         val composeView = findViewById<ComposeView>(R.id.sightlineActivityCv)
         // 在 ComposeView 中设置并挂载 Compose UI 内容
         composeView.setContent {
+            // 默认关闭真北磁偏角补偿以贴近多数手机指南针的磁北读数，可随时点击开关切换
+            var trueNorthEnabled by remember { mutableStateOf(false) }
             // 订阅并获取实时变化的罗盘与环境传感器数据快照
-            val compassData = rememberLiveCompassData()
-            // 渲染风水罗盘主界面，传入实时数据与点击设置 / 返回按钮时的回调（当前关闭 Activity）
-            FengShuiScreen(
-                data = compassData
-            )
+            val compassData = rememberLiveCompassData(trueNorthEnabled = trueNorthEnabled)
+            Box(modifier = Modifier.fillMaxSize()) {
+                // 渲染风水罗盘主界面，传入实时数据与点击设置 / 返回按钮时的回调（当前关闭 Activity）
+                FengShuiScreen(
+                    data = compassData
+                )
+                TrueNorthToggleChip(
+                    enabled = trueNorthEnabled,
+                    onToggle = { trueNorthEnabled = !trueNorthEnabled },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .systemBarsPadding()
+                        .padding(top = 12.dp, end = 16.dp)
+                )
+            }
         }
     }
 
@@ -95,6 +125,51 @@ class SightlineActivity : AppCompatActivity() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.isAppearanceLightStatusBars = !isDark
         controller.isAppearanceLightNavigationBars = !isDark
+    }
+}
+
+@Composable
+private fun TrueNorthToggleChip(
+    enabled: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier
+) {
+    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val bgColor = when {
+        isDark && enabled -> Color(0xFFD6B26E).copy(alpha = 0.24f)
+        isDark && !enabled -> Color(0x990D232A)
+        !isDark && enabled -> Color(0xFF6F4E14)
+        else -> Color(0xFFFFFCF5).copy(alpha = 0.92f)
+    }
+    val borderColor = when {
+        isDark && enabled -> Color(0xFFF0D396)
+        isDark && !enabled -> Color(0x55D6B26E)
+        !isDark && enabled -> Color(0xFF4A3309)
+        else -> Color(0x99845E1C)
+    }
+    val textColor = when {
+        isDark && enabled -> Color(0xFFF0D396)
+        isDark && !enabled -> Color(0xFFD7E3E7)
+        !isDark && enabled -> Color(0xFFFFF8E7)
+        else -> Color(0xFF152226)
+    }
+
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = if (enabled) "真北补偿：开" else "真北补偿：关",
+            color = textColor,
+            fontSize = 11.sp,
+            fontWeight = if (enabled) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
@@ -113,10 +188,11 @@ private fun Context.legacyDisplayRotation(): Int {
  */
 @SuppressLint("MissingPermission")
 @Composable
-private fun rememberLiveCompassData(): CompassData {
+private fun rememberLiveCompassData(trueNorthEnabled: Boolean = false): CompassData {
     // 获取当前 Compose 组合环境对应的 Android Context
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val latestTrueNorthEnabled by rememberUpdatedState(trueNorthEnabled)
     // 保存麦克风录音权限状态，初始根据当前 Context 检查 RECORD_AUDIO 是否已授权
     var hasAudioPermission by remember {
         mutableStateOf(
@@ -436,9 +512,9 @@ private fun rememberLiveCompassData(): CompassData {
                         SensorManager.getOrientation(remappedRotMatrix, orientation)
                         // 将弧度方位角转换为归一化后的 0..360° 角度值（正北为 0°/360°）
                         var deg = normalizeDeg(Math.toDegrees(orientation[0].toDouble()).toFloat())
-                        // 若已接收到磁场传感器读数且存在真实定位磁偏角，则叠加真实磁偏角补偿
+                        // 仅在开启真北补偿且已接收到磁场传感器读数与真实定位磁偏角时，叠加磁偏角修正
                         val decl = latestDeclinationDeg
-                        if (decl != null && hasMagSample) {
+                        if (latestTrueNorthEnabled && decl != null && hasMagSample) {
                             deg = normalizeDeg(deg + decl)
                         }
                         // 对方位角执行自适应平滑与静止死区抑制：静止微噪不推进锚点，转动时按幅度平滑跟手
