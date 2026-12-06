@@ -140,6 +140,7 @@
     <string name="noDangerousConfigAvailable">暂无险情配置</string>
     <string name="restoreAnimationSuccessful">恢复动画成功</string>
     <string name="currentTheLatestVersion">当前已是最新版本</string>
+    <string name="noUpdateCheckInDevelop">开发环境不检测更新</string>
     <string name="numberOfConsumptionTransactions">消费笔数</string>
     <string name="homeComeDataHasBeenRestored">归心数据已恢复</string>
     <string name="myHeartLittleColdAndSmile">心事微凉 笑一笑吧</string>
