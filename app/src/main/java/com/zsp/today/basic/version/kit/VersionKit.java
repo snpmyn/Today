@@ -15,6 +15,7 @@ import widget.dialog.bocdialog.kit.BocDialogKit;
 import widget.dialog.materialalertdialog.HintMaterialAlertDialogKit;
 import widget.ion.config.IonInitConfig;
 import widget.ion.kit.IonErrorKit;
+import widget.toast.ToastKt;
 import widget.update.ApkDownloadManager;
 
 /**
@@ -45,6 +46,10 @@ public class VersionKit {
      * @param hint              提示否
      */
     public static void check(AppCompatActivity appCompatActivity, boolean hint) {
+        if (BuildConfig.ENVIRONMENT_TYPE == 1) {
+            ToastKt.showCenterToast(appCompatActivity.getString(R.string.noUpdateCheckInDevelop));
+            return;
+        }
         if (hint) {
             BocDialogKit.getInstance(appCompatActivity).bocCommonLoading(appCompatActivity.getString(R.string.check), null);
         }
