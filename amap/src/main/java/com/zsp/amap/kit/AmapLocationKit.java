@@ -184,6 +184,9 @@ public class AmapLocationKit {
      * 开始
      */
     public void start() {
+        if (null == aMapLocationClient) {
+            return;
+        }
         aMapLocationClient.startLocation();
     }
 
@@ -193,6 +196,9 @@ public class AmapLocationKit {
      * 停止定位后本地定位服务不会被销毁
      */
     public void stop() {
+        if (null == aMapLocationClient) {
+            return;
+        }
         aMapLocationClient.stopLocation();
     }
 
@@ -203,6 +209,9 @@ public class AmapLocationKit {
      * 销毁定位客户端后，重开定位需新 New 一个 AMapLocationClient 对象。
      */
     public void destroy() {
+        if (null == aMapLocationClient) {
+            return;
+        }
         aMapLocationClient.onDestroy();
     }
 

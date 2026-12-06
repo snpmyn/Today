@@ -32,48 +32,6 @@ public class BdMapLocationKit {
     }
 
     /**
-     * 执行
-     *
-     * @param application              应用
-     * @param start                    开始
-     * @param bdMapLocationKitListener 百度地图定位配套原件监听
-     */
-    public void start(Application application, boolean start, BdMapLocationKitListener bdMapLocationKitListener) {
-        WeakReference<Context> weakReference = new WeakReference<>(application);
-        // 百度 Android 定位 SDK 自 v9.2.9 版本增加了隐私合规接口，使用方式发生了改变， 与旧版本不兼容。
-        // 请务必确保用户同意隐私政策后调用 setAgreePrivacy 接口进行 SDK 初始化前准备工作
-        // setAgreePrivacy 接口需要在 LocationClient 实例化前调用
-        // setAgreePrivacy 接口参数设 false 时定位功能不会实现
-        // true 表示用户同意隐私合规政策
-        // false 表示用户不同意隐私合规政策
-        LocationClient.setAgreePrivacy(true);
-        // 定位客户端
-        // 宿主程序在客户端声明此类并调用，目前只支持在主线程中启动。
-        try {
-            locationClient = new LocationClient(weakReference.get());
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-        // 定位客户端配置
-        LocationClientOption locationClientOption = getLocationClientOption();
-        // 需将配置好的 LocationClientOption 对象，通过 setLocOption 方法传递给 LocationClient 对象。
-        locationClient.setLocOption(locationClientOption);
-        // 注册监听
-        locationClient.registerLocationListener(new BDAbstractLocationListener() {
-            @Override
-            public void onReceiveLocation(BDLocation bdLocation) {
-                if (null != bdLocation) {
-                    bdMapLocationKitListener.onReceiveLocation(bdLocation, getLocationInfo(bdLocation));
-                }
-            }
-        });
-        // 开始定位
-        if (start) {
-            locationClient.start();
-        }
-    }
-
-    /**
      * 获取定位客户端配置
      *
      * @return 定位客户端配置
@@ -131,6 +89,48 @@ public class BdMapLocationKit {
     }
 
     /**
+     * 执行
+     *
+     * @param application              应用
+     * @param start                    开始
+     * @param bdMapLocationKitListener 百度地图定位配套原件监听
+     */
+    public void start(Application application, boolean start, BdMapLocationKitListener bdMapLocationKitListener) {
+        WeakReference<Context> weakReference = new WeakReference<>(application);
+        // 百度 Android 定位 SDK 自 v9.2.9 版本增加了隐私合规接口，使用方式发生了改变， 与旧版本不兼容。
+        // 请务必确保用户同意隐私政策后调用 setAgreePrivacy 接口进行 SDK 初始化前准备工作
+        // setAgreePrivacy 接口需要在 LocationClient 实例化前调用
+        // setAgreePrivacy 接口参数设 false 时定位功能不会实现
+        // true 表示用户同意隐私合规政策
+        // false 表示用户不同意隐私合规政策
+        LocationClient.setAgreePrivacy(true);
+        // 定位客户端
+        // 宿主程序在客户端声明此类并调用，目前只支持在主线程中启动。
+        try {
+            locationClient = new LocationClient(weakReference.get());
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        // 定位客户端配置
+        LocationClientOption locationClientOption = getLocationClientOption();
+        // 需将配置好的 LocationClientOption 对象，通过 setLocOption 方法传递给 LocationClient 对象。
+        locationClient.setLocOption(locationClientOption);
+        // 注册监听
+        locationClient.registerLocationListener(new BDAbstractLocationListener() {
+            @Override
+            public void onReceiveLocation(BDLocation bdLocation) {
+                if (null != bdLocation) {
+                    bdMapLocationKitListener.onReceiveLocation(bdLocation, getLocationInfo(bdLocation));
+                }
+            }
+        });
+        // 开始定位
+        if (start) {
+            locationClient.start();
+        }
+    }
+
+    /**
      * 获取定位信息
      *
      * @param bdLocation BDLocation
@@ -160,6 +160,9 @@ public class BdMapLocationKit {
      * 停止
      */
     public void stop() {
+        if (null == locationClient) {
+            return;
+        }
         locationClient.stop();
     }
 
