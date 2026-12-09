@@ -97,6 +97,7 @@ dependencies {
 
     /*api files('libs/TarsosDSP-Android-2.4.jar')*/
 
+    api libs.animation
     api libs.material3
     api libs.activity.compose
     api libs.ui
