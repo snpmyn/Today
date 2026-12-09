@@ -30,21 +30,17 @@ public enum HomePageMenuEnum {
      */
     LING_FANG(5, R.drawable.ic_home_page_menu_ling_fang_cos_24dp, "HomePageMenuLingFang@One", "灵方", true),
     /**
+     * 参象
+     */
+    SIGHTLINE(6, R.drawable.ic_home_page_menu_ling_fang_cos_24dp, "HomePageMenuLingFang@One", "参象", true),
+    /**
      * 探测
      */
-    DETECT(6, R.drawable.ic_home_page_menu_detect_cos_24dp, "HomePageMenuDetect@One", "探测", true),
-    /**
-     * 诗词
-     */
-    POETRY(7, R.drawable.ic_home_page_menu_poetry_cos_24dp, "HomePageMenuPoetry@One", "诗词", true),
-    /**
-     * 网络
-     */
-    NETWORK(8, R.drawable.ic_home_page_menu_network_cos_24dp, "HomePageMenuNetwork@One", "网络", true),
+    DETECT(7, R.drawable.ic_home_page_menu_detect_cos_24dp, "HomePageMenuDetect@One", "探测", true),
     /**
      * 知林
      */
-    ZHI_LIN(9, R.drawable.ic_home_page_menu_zhi_lin_cos_24dp, "HomePageMenuZhiLin@One", "知林", true);
+    ZHI_LIN(8, R.drawable.ic_home_page_menu_zhi_lin_cos_24dp, "HomePageMenuZhiLin@One", "知林", true);
     /**
      * 菜单 ID
      */

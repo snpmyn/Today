@@ -24,9 +24,8 @@ import com.zsp.today.module.function.value.FunctionCondition;
 import com.zsp.today.module.heartbox.HeartBoxActivity;
 import com.zsp.today.module.homecome.HomeComeActivity;
 import com.zsp.today.module.homepage.bean.HomePageMenuEnum;
-import com.zsp.today.module.sightline.FengShuiCompassActivity;
-import com.zsp.today.module.network.NetworkActivity;
-import com.zsp.today.module.poetry.PoetryActivity;
+import com.zsp.today.module.lingfang.LingFangActivity;
+import com.zsp.today.module.sightline.SightlineActivity;
 import com.zsp.today.module.zhilin.ZhiLinActivity;
 
 import org.jetbrains.annotations.NotNull;
@@ -328,22 +327,18 @@ public class HomePageFragmentKit {
                 break;
             // 灵方
             case 5:
-                IntentJump.getInstance().jump(null, appCompatActivity, false, FengShuiCompassActivity.class);
+                IntentJump.getInstance().jump(null, appCompatActivity, false, LingFangActivity.class);
+                break;
+            // 参象
+            case 6:
+                IntentJump.getInstance().jump(null, appCompatActivity, false, SightlineActivity.class);
                 break;
             // 探测
-            case 6:
+            case 7:
                 IntentJump.getInstance().jump(null, appCompatActivity, false, DetectActivity.class);
                 break;
-            // 诗词
-            case 7:
-                IntentJump.getInstance().jump(null, appCompatActivity, false, PoetryActivity.class);
-                break;
-            // 网络
-            case 8:
-                IntentJump.getInstance().jump(null, appCompatActivity, false, NetworkActivity.class);
-                break;
             // 知林
-            case 9:
+            case 8:
                 IntentJump.getInstance().jump(null, appCompatActivity, false, ZhiLinActivity.class);
                 break;
             default:
