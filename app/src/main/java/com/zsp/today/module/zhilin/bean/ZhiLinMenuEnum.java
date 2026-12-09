@@ -58,6 +58,14 @@ public enum ZhiLinMenuEnum {
      */
     CAROUSEL(ZhiLinMenuAction.CAROUSEL.INSTANCE, R.drawable.ic_widget_cos_24dp, "轮播", true),
     /**
+     * 诗词
+     */
+    POETRY(ZhiLinMenuAction.POETRY.INSTANCE, R.drawable.ic_home_page_menu_poetry_cos_24dp, "诗词", true),
+    /**
+     * 网络
+     */
+    NETWORK(ZhiLinMenuAction.NETWORK.INSTANCE, R.drawable.ic_home_page_menu_network_cos_24dp, "网络", true),
+    /**
      * 相机
      */
     CAMERA(ZhiLinMenuAction.CAMERA.INSTANCE, R.drawable.ic_widget_cos_24dp, "相机", true);

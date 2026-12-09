@@ -16,6 +16,8 @@ import com.zsp.today.module.zhilin.history.HistoryActivity
 import com.zsp.today.module.zhilin.image.OverlayActivity
 import com.zsp.today.module.zhilin.interview.InterviewActivity
 import com.zsp.today.module.zhilin.mvp.MvpActivity
+import com.zsp.today.module.zhilin.network.NetworkActivity
+import com.zsp.today.module.zhilin.poetry.PoetryActivity
 import com.zsp.today.module.zhilin.rxjava.RxJavaActivity
 import com.zsp.today.module.zhilin.tablayout.TabLayoutActivity
 import widget.adapttemplate.bean.MenuBean
@@ -174,6 +176,22 @@ class ZhiLinActivityKit {
             }
 
             12 -> {
+                val fromThisToPoetryActivityIntent =
+                    Intent(appCompatActivity, PoetryActivity::class.java)
+                TransitionKit.getInstance().jumpWithTransition(
+                    appCompatActivity, view, fromThisToPoetryActivityIntent, false
+                )
+            }
+
+            13 -> {
+                val fromThisToNetworkActivityIntent =
+                    Intent(appCompatActivity, NetworkActivity::class.java)
+                TransitionKit.getInstance().jumpWithTransition(
+                    appCompatActivity, view, fromThisToNetworkActivityIntent, false
+                )
+            }
+
+            14 -> {
                 val fromThisToCameraActivityIntent =
                     Intent(appCompatActivity, CameraActivity::class.java)
                 TransitionKit.getInstance().jumpWithTransition(

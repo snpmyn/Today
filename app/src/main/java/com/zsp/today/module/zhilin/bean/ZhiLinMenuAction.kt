@@ -17,6 +17,8 @@ sealed class ZhiLinMenuAction {
     object FLOATING : ZhiLinMenuAction()
     object OVERLAY : ZhiLinMenuAction()
     object CAROUSEL : ZhiLinMenuAction()
+    object POETRY : ZhiLinMenuAction()
+    object NETWORK : ZhiLinMenuAction()
     object CAMERA : ZhiLinMenuAction()
 
     companion object {
@@ -33,7 +35,9 @@ sealed class ZhiLinMenuAction {
                 is FLOATING -> 9
                 is OVERLAY -> 10
                 is CAROUSEL -> 11
-                is CAMERA -> 12
+                is POETRY -> 12
+                is NETWORK -> 13
+                is CAMERA -> 14
             }
         }
     }
