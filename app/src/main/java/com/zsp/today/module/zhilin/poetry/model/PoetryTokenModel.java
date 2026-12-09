@@ -1,4 +1,4 @@
-package com.zsp.today.module.poetry.model;
+package com.zsp.today.module.zhilin.poetry.model;
 
 import com.google.gson.annotations.SerializedName;
 

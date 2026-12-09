@@ -1,8 +1,8 @@
-package com.zsp.today.basic.retrofit;
+package com.zsp.today.module.zhilin.retrofit;
 
-import com.zsp.today.module.network.model.NetworkModel;
-import com.zsp.today.module.poetry.model.PoetryModel;
-import com.zsp.today.module.poetry.model.PoetryTokenModel;
+import com.zsp.today.module.zhilin.network.model.NetworkModel;
+import com.zsp.today.module.zhilin.poetry.model.PoetryModel;
+import com.zsp.today.module.zhilin.poetry.model.PoetryTokenModel;
 
 import retrofit2.Call;
 import retrofit2.http.GET;

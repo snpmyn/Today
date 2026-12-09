@@ -1,14 +1,14 @@
-package com.zsp.today.module.poetry.repository;
+package com.zsp.today.module.zhilin.poetry.repository;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
-import com.zsp.today.basic.retrofit.ApiService;
-import com.zsp.today.basic.retrofit.RetrofitClient;
-import com.zsp.today.basic.retrofit.TokenManager;
-import com.zsp.today.module.poetry.model.PoetryModel;
-import com.zsp.today.module.poetry.model.PoetryTokenModel;
+import com.zsp.today.module.zhilin.poetry.model.PoetryModel;
+import com.zsp.today.module.zhilin.poetry.model.PoetryTokenModel;
+import com.zsp.today.module.zhilin.retrofit.ApiService;
+import com.zsp.today.module.zhilin.retrofit.RetrofitClient;
+import com.zsp.today.module.zhilin.retrofit.TokenManager;
 
 import retrofit2.Call;
 import retrofit2.Callback;

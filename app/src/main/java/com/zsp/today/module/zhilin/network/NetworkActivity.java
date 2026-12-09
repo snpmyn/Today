@@ -1,11 +1,11 @@
-package com.zsp.today.module.network;
+package com.zsp.today.module.zhilin.network;
 
 import androidx.annotation.NonNull;
 import androidx.viewbinding.ViewBinding;
 
 import com.zsp.today.databinding.ActivityNetworkBinding;
-import com.zsp.today.module.network.contract.NetworkActivityContract;
-import com.zsp.today.module.network.model.NetworkModel;
+import com.zsp.today.module.zhilin.network.contract.NetworkActivityContract;
+import com.zsp.today.module.zhilin.network.model.NetworkModel;
 
 import pool.base.BasePoolActivity;
 

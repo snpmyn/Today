@@ -1,11 +1,11 @@
-package com.zsp.today.module.network.contract;
+package com.zsp.today.module.zhilin.network.contract;
 
 import androidx.annotation.NonNull;
 
-import com.zsp.today.basic.retrofit.ApiService;
-import com.zsp.today.basic.retrofit.RetrofitBaseUrl;
-import com.zsp.today.basic.retrofit.RetrofitClient;
-import com.zsp.today.module.network.model.NetworkModel;
+import com.zsp.today.module.zhilin.network.model.NetworkModel;
+import com.zsp.today.module.zhilin.retrofit.ApiService;
+import com.zsp.today.module.zhilin.retrofit.RetrofitBaseUrl;
+import com.zsp.today.module.zhilin.retrofit.RetrofitClient;
 
 import mvp.base.BasePresenter;
 import mvp.base.BaseView;
@@ -25,6 +25,15 @@ import timber.log.Timber;
  * 并不创建对象
  */
 public class NetworkActivityContract {
+    public interface NetworkActivityView extends BaseView {
+        /**
+         * 网络模型
+         *
+         * @param networkModel 网络模型
+         */
+        void networkModel(NetworkModel networkModel);
+    }
+
     public static class NetworkActivityModel {
         private final ApiService apiService;
 
@@ -47,15 +56,6 @@ public class NetworkActivityContract {
                 }
             });
         }
-    }
-
-    public interface NetworkActivityView extends BaseView {
-        /**
-         * 网络模型
-         *
-         * @param networkModel 网络模型
-         */
-        void networkModel(NetworkModel networkModel);
     }
 
     public static class NetworkActivityPresenter extends BasePresenter<NetworkActivityView> {

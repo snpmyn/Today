@@ -1,4 +1,4 @@
-package com.zsp.today.module.poetry.model;
+package com.zsp.today.module.zhilin.poetry.model;
 
 import com.google.gson.annotations.SerializedName;
 
@@ -30,6 +30,10 @@ public class PoetryModel {
     @SerializedName("warning")
     private Object warning;
 
+    public DataDTO getData() {
+        return data;
+    }
+
     public static class DataDTO {
         @SerializedName("id")
         private String id;
@@ -45,6 +49,10 @@ public class PoetryModel {
         private String recommendedReason;
         @SerializedName("cacheAt")
         private String cacheAt;
+
+        public OriginDTO getOrigin() {
+            return origin;
+        }
 
         public static class OriginDTO {
             @SerializedName("title")
@@ -74,13 +82,5 @@ public class PoetryModel {
                 return content;
             }
         }
-
-        public OriginDTO getOrigin() {
-            return origin;
-        }
-    }
-
-    public DataDTO getData() {
-        return data;
     }
 }

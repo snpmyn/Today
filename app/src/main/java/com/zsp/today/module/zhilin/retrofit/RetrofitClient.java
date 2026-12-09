@@ -1,4 +1,4 @@
-package com.zsp.today.basic.retrofit;
+package com.zsp.today.module.zhilin.retrofit;
 
 import androidx.annotation.NonNull;
 

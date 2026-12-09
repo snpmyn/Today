@@ -1,13 +1,13 @@
-package com.zsp.today.module.poetry;
+package com.zsp.today.module.zhilin.poetry;
 
 import android.text.TextUtils;
 
 import androidx.lifecycle.ViewModelProvider;
 import androidx.viewbinding.ViewBinding;
 
-import com.zsp.today.basic.retrofit.RetrofitBaseUrl;
 import com.zsp.today.databinding.ActivityPoetryBinding;
-import com.zsp.today.module.poetry.viewmodel.PoetryViewModel;
+import com.zsp.today.module.zhilin.poetry.viewmodel.PoetryViewModel;
+import com.zsp.today.module.zhilin.retrofit.RetrofitBaseUrl;
 
 import pool.base.BasePoolActivity;
 

@@ -1,4 +1,4 @@
-package com.zsp.today.basic.retrofit;
+package com.zsp.today.module.zhilin.retrofit;
 
 /**
  * Created on 2026/3/12.

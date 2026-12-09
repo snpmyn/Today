@@ -1,4 +1,4 @@
-package com.zsp.today.module.network.model;
+package com.zsp.today.module.zhilin.network.model;
 
 import com.google.gson.annotations.SerializedName;
 

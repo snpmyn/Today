@@ -1,10 +1,10 @@
-package com.zsp.today.module.poetry.viewmodel;
+package com.zsp.today.module.zhilin.poetry.viewmodel;
 
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.ViewModel;
 
-import com.zsp.today.module.poetry.model.PoetryModel;
-import com.zsp.today.module.poetry.repository.PoetryRepository;
+import com.zsp.today.module.zhilin.poetry.model.PoetryModel;
+import com.zsp.today.module.zhilin.poetry.repository.PoetryRepository;
 
 /**
  * Created on 2026/3/10.
