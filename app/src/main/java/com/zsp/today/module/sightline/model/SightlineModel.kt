@@ -1,11 +1,11 @@
-package com.zsp.today.module.sightline // 声明当前文件所属的包名
+package com.zsp.today.module.sightline.model // 声明当前文件所属的包名
 import kotlin.math.abs // 导入绝对值函数，用于计算山位偏转角度
 import kotlin.math.roundToInt // 导入浮点数四舍五入为 Int 的函数
 
 /**
  * Created on 2026/12/3.
  * @author 郑少鹏
- * @desc
+ * @desc 参象模型
  */
 data class CompassData( // 聚合罗盘姿态与环境传感器读数的数据类
     val azimuth: Float = 12f, // 方位角（0°~360°，0° 为正北，顺时针递增）

@@ -1,4 +1,4 @@
-package com.zsp.today.module.sightline // 声明当前文件所属的包名
+package com.zsp.today.module.sightline.screen // 声明当前文件所属的包名
 
 import android.content.res.Configuration // 导入配置类，用于预览与夜间模式设置
 import androidx.compose.animation.core.Spring // 导入弹簧动画参数类
@@ -51,14 +51,21 @@ import androidx.compose.ui.tooling.preview.Preview // 导入预览注解
 import androidx.compose.ui.unit.dp // 导入 dp 单位
 import androidx.compose.ui.unit.min // 导入取较小 Dp 值的工具函数
 import com.zsp.core.R // 导入 core 模块资源 R 类（用于 dimensionResource）
+import com.zsp.today.module.sightline.model.BaguaSectors
+import com.zsp.today.module.sightline.model.CompassData
+import com.zsp.today.module.sightline.model.TwentyFourMountains
+import com.zsp.today.module.sightline.model.calculateDirectionSummary
+import com.zsp.today.module.sightline.model.normalizeAzimuthDeg
+import com.zsp.today.module.sightline.model.resolveBaguaSector
+import com.zsp.today.module.sightline.model.resolveTwentyFourMountain
 import kotlin.math.cos // 导入余弦函数
-import kotlin.math.roundToInt // 导入四舍五入为 Int 函数
+import kotlin.math.roundToInt // 导入浮点数四舍五入为 Int 函数
 import kotlin.math.sin // 导入正弦函数
 
 /**
  * Created on 2026/12/3.
  * @author 郑少鹏
- * @desc
+ * @desc 参象调色板
  */
 private data class SightlinePalette( // 参象页主题调色板数据类，统一管理深浅色配色
     val isDark: Boolean, // 是否为深色主题
@@ -67,8 +74,11 @@ private data class SightlinePalette( // 参象页主题调色板数据类，统�
     val dialFaceStart: Color, // 罗盘表盘径向渐变中心色
     val dialFaceEnd: Color, // 罗盘表盘径向渐变边缘色
     val goldMain: Color, // 主金色（刻度、环线、次要金饰）
-    val goldLight: Color, // 亮金色（高亮卦名/山名、角度数字）
+    val goldLight: Color, // 亮金色（未激活或常规金饰高亮）
     val goldDark: Color, // 暗金色（外环刻槽、渐变两端）
+    val dopamineActive: Color, // 罗盘转动时指向角度与当前激活卦象/山位的多巴胺高亮色（昼夜适配）
+    val dopamineBadgeBg: Color, // 卦象徽章多巴胺底色（昼夜适配）
+    val dopamineBadgeBorder: Color, // 卦象徽章多巴胺边框色（昼夜适配）
     val redPointer: Color, // 指针北端红色主色
     val redPointerHighlight: Color, // 指针北端高光红色
     val whiteNeedle: Color, // 指针南端亮白/暖白色
@@ -97,6 +107,9 @@ private val DarkPalette = SightlinePalette( // 深色模式调色板配置
     goldMain = Color(0xFFD6B26E),
     goldLight = Color(0xFFF0D396),
     goldDark = Color(0xFF8C7141),
+    dopamineActive = Color(0xFF00F5D4), // 黑夜多巴胺琉璃青，深色盘面上通透发光且与鎏金冷暖和谐
+    dopamineBadgeBg = Color(0xFF00F5D4).copy(alpha = 0.16f), // 黑夜多巴胺卦象徽章半透明底色
+    dopamineBadgeBorder = Color(0xFF00F5D4).copy(alpha = 0.55f), // 黑夜多巴胺卦象徽章边框色
     redPointer = Color(0xFFE53935),
     redPointerHighlight = Color(0xFFFF7961),
     whiteNeedle = Color.White,
@@ -125,6 +138,9 @@ private val LightPalette = SightlinePalette( // 浅色模式调色板配置
     goldMain = Color(0xFF9A7228),
     goldLight = Color(0xFF6F4E14),
     goldDark = Color(0xFFC49E54),
+    dopamineActive = Color(0xFF008F7A), // 白天多巴胺孔雀绿，高饱和清透且在暖浅底面上对比度清晰
+    dopamineBadgeBg = Color(0xFF008F7A).copy(alpha = 0.11f), // 白天多巴胺卦象徽章半透明底色
+    dopamineBadgeBorder = Color(0xFF008F7A).copy(alpha = 0.45f), // 白天多巴胺卦象徽章边框色
     redPointer = Color(0xFFD32F2F),
     redPointerHighlight = Color(0xFFEF6C68),
     whiteNeedle = Color(0xFFFFFDF9),
@@ -206,7 +222,7 @@ fun FengShuiScreen(
             // 【空间与布局说明】用 `8.dp` 高度的 `Spacer` 分隔上方自适应罗盘与中间朝向横幅。
             Spacer(modifier = Modifier.height(8.dp)) // 罗盘与朝向横幅之间的纵向间距 8.dp
 
-            // 【空间与布局说明】`fillMaxWidth()` + `wrapContentHeight()` 让横幅外层高度随文字和徽章内容自然撑开，避免小屏或大字号裁剪。
+            // 【空间与布局说明】`fillMaxWidth()` + `wrapContentHeight()` 让横幅外层高度随文字和徽章内容自然撑开，避免小屏或大字号下末行裁切。
             Box( // 朝向与卦象横幅外层容器
                 modifier = Modifier
                     .fillMaxWidth() // 宽度占满
@@ -312,30 +328,35 @@ private fun CompassWheelSection(
         }
     }
     val mountainLayouts =
-        remember(textMeasurer, spMountain, palette, activeMountain) { // 预测量二十四山山名排版（当前山高亮）
+        remember(textMeasurer, spMountain, palette, activeMountain) { // 预测量二十四山山名排版（当前山用多巴胺高亮）
             TwentyFourMountains.associate { mountain ->
                 val isActive = mountain.centerAngle == activeMountain.centerAngle
                 mountain.centerAngle to textMeasurer.measure(
                     text = mountain.name, style = TextStyle(
-                        color = if (isActive) palette.goldLight else palette.goldMain.copy(alpha = 0.88f),
+                        color = if (isActive) palette.dopamineActive else palette.goldMain.copy(
+                            alpha = 0.88f
+                        ),
                         fontSize = spMountain,
                         fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium
                     )
                 )
             }
         }
-    val baguaLayouts = remember(textMeasurer, spBagua, palette, activeSector) { // 预测量八卦卦名排版（当前卦高亮）
-        BaguaSectors.associate { sector ->
-            val isActive = sector.name == activeSector.name
-            sector.name to textMeasurer.measure(
-                text = sector.name, style = TextStyle(
-                    color = if (isActive) palette.goldLight else palette.goldMain.copy(alpha = 0.92f),
-                    fontSize = spBagua,
-                    fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold
+    val baguaLayouts =
+        remember(textMeasurer, spBagua, palette, activeSector) { // 预测量八卦卦名排版（当前卦用多巴胺高亮）
+            BaguaSectors.associate { sector ->
+                val isActive = sector.name == activeSector.name
+                sector.name to textMeasurer.measure(
+                    text = sector.name, style = TextStyle(
+                        color = if (isActive) palette.dopamineActive else palette.goldMain.copy(
+                            alpha = 0.92f
+                        ),
+                        fontSize = spBagua,
+                        fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold
+                    )
                 )
-            )
+            }
         }
-    }
 
     // 【空间与布局说明】用 `Box(modifier)` 把三层 `Canvas` 叠放在同一正方形空间内：底层静态外标、中层随 `rotationAngle` 旋转的盘面、顶层固定不动的中心指针与轴座。
     Box(modifier = modifier, contentAlignment = Alignment.Center) { // 三层叠放：静态外标、旋转盘面、固定中心指针
@@ -614,8 +635,10 @@ private fun CompassWheelSection(
                         // 严格自下而上绘制三爻：idx = 0（初爻）在最下方，idx = 2（上爻）在最上方
                         val bottomYaoCenterY =
                             visualTopY + yaoVisualHeight - strokeH / 2f // 最下方初爻中心 Y 坐标
-                        val yaoColor = // 爻线颜色
-                            if (isHighlighted) palette.goldLight else palette.goldMain.copy(alpha = 0.90f)
+                        val yaoColor = // 爻线颜色（当前激活卦象用多巴胺高亮）
+                            if (isHighlighted) palette.dopamineActive else palette.goldMain.copy(
+                                alpha = 0.90f
+                            )
                         sector.linesFromBottom.forEachIndexed { idx, isYang -> // 按初爻到上爻顺序绘制
                             val y = bottomYaoCenterY - idx * yaoGap // 随 idx 增大向上偏移
                             if (isYang == 1) { // 阳爻：画一整根实线
@@ -886,7 +909,7 @@ private fun DirectionBannerSection(data: CompassData, palette: SightlinePalette)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = angleText,
-                            color = palette.goldLight,
+                            color = palette.dopamineActive,
                             fontSize = spDirAngle,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -907,11 +930,11 @@ private fun DirectionBannerSection(data: CompassData, palette: SightlinePalette)
                 )
 
                 // 【空间与布局说明】徽章用 `RoundedCornerShape(10.dp)` 裁剪后再加边框与 `9.dp x 2.dp` 内边距，内部 `MiniTrigramGlyph` 固定 `14.dp x 11.dp` 与卦名文字 `6.dp` 间距并排。
-                Box( // 第三行：卦象、山位与五行胶囊徽章
+                Box( // 第三行：卦象、山位与五行胶囊徽章（多巴胺昼夜适配高亮）
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(palette.badgeBg)
-                        .border(0.8.dp, palette.badgeBorder, RoundedCornerShape(10.dp))
+                        .background(palette.dopamineBadgeBg)
+                        .border(0.8.dp, palette.dopamineBadgeBorder, RoundedCornerShape(10.dp))
                         .padding(horizontal = 9.dp, vertical = 2.dp)
                 ) {
                     Row( // 徽章内部：微型三爻 + 文字说明
@@ -920,12 +943,12 @@ private fun DirectionBannerSection(data: CompassData, palette: SightlinePalette)
                     ) {
                         MiniTrigramGlyph( // 绘制微型三爻
                             linesFromBottom = summary.linesFromBottom,
-                            lineColor = palette.goldLight,
+                            lineColor = palette.dopamineActive,
                             modifier = Modifier.size(width = 14.dp, height = 11.dp)
                         )
                         Text( // 显示“XX卦 · XX山 · 五行属X”
                             text = "${summary.guaName} · ${summary.mountainName} · 五行属${summary.element}",
-                            color = palette.goldLight,
+                            color = palette.dopamineActive,
                             fontSize = spBadge,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,

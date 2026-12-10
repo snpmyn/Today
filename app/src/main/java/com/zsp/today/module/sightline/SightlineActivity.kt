@@ -66,6 +66,9 @@ import androidx.lifecycle.Lifecycle // 导入生命周期状态枚举（如 ON_R
 import androidx.lifecycle.LifecycleEventObserver // 导入生命周期事件观察者接口
 import androidx.lifecycle.compose.LocalLifecycleOwner // 导入获取当前生命周期所有者的 CompositionLocal
 import com.zsp.today.R // 导入当前模块资源 R 类
+import com.zsp.today.module.sightline.model.CompassData
+import com.zsp.today.module.sightline.model.normalizeAzimuthDeg
+import com.zsp.today.module.sightline.screen.FengShuiScreen
 import kotlinx.coroutines.Dispatchers // 导入协程调度器（Main、IO 等）
 import kotlinx.coroutines.isActive // 导入协程是否仍处于活跃状态的扩展属性
 import kotlinx.coroutines.withContext // 导入切换协程调度器执行挂起块的挂起函数
