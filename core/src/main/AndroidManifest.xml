@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!--获取粗略位置-->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!--获取精确位置-->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!--获取运营商信息，支持提供运营商信息相关接口-->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!--CrossAppBroadcastHelper-->
