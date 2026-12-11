@@ -1,0 +1,268 @@
+package com.zsp.today.module.allowance
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import java.util.Locale
+
+/**
+ * @decs: 度支主界面
+ * @author: 郑少鹏
+ * @date: 2026/12/11 14:38
+ * @version: v 1.0
+ *
+ * 无状态 / 受控 UI 层
+ *
+ * 职责范围：
+ * 1. 页面框架与导航栏：基于 [Scaffold] + [TopAppBar] 承载标题与返回动作；
+ * 2. 核心信息展示：渲染顶部 [AllowanceHeroCard] 概览卡片与下方可滚动的支出明细 [LazyColumn]；
+ * 3. 快捷录入交互：维护用途与金额的临时输入草稿状态，校验金额合法性后通过 [onAddExpense] 上报；
+ * 4. 滑动撤销交互：通过 [SwipeToDismissBox] 支持单条支出记录从右向左滑动撤销，并通过 [onDeleteExpense] 通知外部状态更新。
+ *
+ * 数据流规范：
+ * 遵循 Jetpack Compose 单向数据流 (UDF)
+ * [uiState] 自上而下传入，用户行为 (新增、左滑删除、返回) 通过高阶函数回调自下而上分发
+ * 不在界面层直接读写仓库或执行复杂业务计算
+ *
+ * @param uiState 度支界面状态模型 [AllowanceUiState]，包含预算 / 结余汇总及 [ExpenseItem] 列表。
+ * @param onAddExpense 新增支出事件回调；`title` 为清洗 / 兜底后的用途名称，`amount` 为大于 `0.0` 的有效金额。
+ * @param onDeleteExpense 删除 / 撤销支出事件回调；`id` 为待移除支出项的唯一标识符。
+ * @param onBackClick 点击顶部导航栏返回按钮的事件回调
+ * @param modifier 外部修饰符，用于控制根容器布局与样式，默认为 [Modifier]。
+ */
+@Composable
+fun AllowanceScreen(
+    uiState: AllowanceUiState,
+    onAddExpense: (title: String, amount: Double) -> Unit,
+    onDeleteExpense: (id: String) -> Unit,
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // 局部草稿状态：支出用途文本；仅用于输入框交互，成功提交后立即重置为空串
+    var expenseTitle by remember { mutableStateOf("") }
+    // 局部草稿状态：支出金额原始输入字符串；保留 String 类型以便用户顺畅输入小数点及删除字符
+    var expenseAmountText by remember { mutableStateOf("") }
+
+    // Material 3 页面脚手架：协调顶部栏、内容区 Insets / 内边距分配
+    Scaffold(
+        modifier = modifier.fillMaxSize(), topBar = {
+            // 顶部应用栏：展示页面标题“度支”与左侧返回导航按钮
+            TopAppBar(title = { Text("度支") }, navigationIcon = {
+                // 导航返回按钮：使用 AutoMirrored 图标以适配从右到左 (RTL) 布局镜像
+                IconButton(onClick = onBackClick) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "返回"
+                    )
+                }
+            })
+        }) { innerPadding ->
+        // 主体垂直布局：innerPadding 避让 TopAppBar 及系统栏，再叠加页面统一外边距 (水平 16.dp，垂直 8.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // 1. 顶部概览卡片：展示当前度支核心数据 (如总额、已支出、剩余额度等)
+            AllowanceHeroCard(uiState = uiState)
+
+            // 2. 快捷录入区域：横向排列“用途输入框”、“金额输入框”与“支出提交按钮”
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 用途输入框：weight(1f) 撑满扣除金额框与按钮后的剩余水平空间，限制单行避免撑高表单
+                OutlinedTextField(
+                    value = expenseTitle,
+                    onValueChange = { expenseTitle = it },
+                    label = { Text("用途") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f)
+                )
+
+                // 金额输入框：固定 105.dp 宽度控制紧凑度，指定 Decimal 键盘方便输入带小数的金额
+                OutlinedTextField(
+                    value = expenseAmountText,
+                    onValueChange = { expenseAmountText = it },
+                    label = { Text("金额") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.width(105.dp)
+                )
+
+                // 提交按钮：解析并校验金额后触发新增回调，随后清空两个输入框
+                Button(
+                    onClick = {
+                        // 尝试将输入转换为 Double；若格式非法 (如空串、多个小数点、非数字) 则为 null
+                        val amount = expenseAmountText.toDoubleOrNull()
+                        // 仅允许严格大于 0.0 的正数金额提交
+                        if (amount != null && amount > 0.0) {
+                            // 用途为空白时回退至默认名称“日常度支”
+                            onAddExpense(expenseTitle.ifBlank { "日常度支" }, amount)
+                            // 重置本地草稿状态，准备下一笔录入
+                            expenseTitle = ""
+                            expenseAmountText = ""
+                        }
+                    }, shape = RoundedCornerShape(14.dp),
+                    // 增大垂直内边距使按钮高度与 OutlinedTextField 视觉对齐
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)
+                ) {
+                    Text("支出")
+                }
+            }
+
+            // 3. 明细分组标题：说明支持左滑手势撤销记录
+            Text(
+                text = "度支明细（左滑可撤销）",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            // 4. 支出明细滚动列表：weight(1f) 占据 Column 剩余高度，仅渲染可见项以保证滚动性能
+            LazyColumn(
+                modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // 指定稳定 key = { it.id }：确保列表插入、删除或排序时 Compose 能准确追踪每一项的组件与状态
+                items(
+                    items = uiState.expenses, key = { it.id }) { item ->
+                    // 为当前条目创建滑动消失状态 (当前 Material 3 版本无具名 key 参数)
+                    val dismissState = rememberSwipeToDismissBoxState()
+
+                    // 副作用监听：当滑动状态确认停留在 EndToStart (从右向左滑动触发消失) 时，通知外部删除该记录
+                    LaunchedEffect(dismissState.currentValue, item.id) {
+                        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                            onDeleteExpense(item.id)
+                        }
+                    }
+
+                    // 左滑删除容器：包装单条卡片，提供底层背景与前景卡片滑动交互
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        // 禁用从左向右滑动 (StartToEnd)，仅保留从右向左滑动 (EndToStart) 用于撤销 / 删除
+                        enableDismissFromStartToEnd = false, backgroundContent = {
+                            // 底层背景色随滑动目标状态 (targetValue) 平滑过渡：达到左滑删除阈值时显示红色提示底色
+                            val bgColor by animateColorAsState(
+                                targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
+                                    Color(0xFFE57373)
+                                } else {
+                                    Color.Transparent
+                                }, label = "swipe_bg"
+                            )
+                            // 底层容器与前景卡片保持相同圆角裁剪，避免滑动过程中边角露出直角底色
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(bgColor)
+                                    .padding(horizontal = 20.dp),
+                                contentAlignment = Alignment.CenterEnd
+                            ) {
+                                // 右侧删除图标：提示左滑撤销 / 删除操作
+                                Icon(
+                                    imageVector = Icons.Rounded.Delete,
+                                    contentDescription = "撤销支出",
+                                    tint = Color.White
+                                )
+                            }
+                        }) {
+                        // 前景支出卡片：展示单条支出的用途与金额
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // 左侧显示支出用途
+                                Text(
+                                    text = item.title, style = MaterialTheme.typography.bodyLarge
+                                )
+                                // 右侧显示支出金额：固定两位小数并使用负号标识支出
+                                Text(
+                                    text = "- ¥${String.format(Locale.US, "%.2f", item.amount)}",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * [AllowanceScreen] 的 Compose 预览组件
+ *
+ * 在预览面板中构造内存态 [AllowanceUiState]，支持直接在 Interactive Preview 中测试添加支出与左滑删除。
+ */
+@Preview(showBackground = true)
+@Composable
+private fun AllowanceScreenPreview() {
+    MaterialTheme {
+        // 预览内维护可变状态，模拟 ViewModel / 外层状态容器行为
+        var state by remember { mutableStateOf(AllowanceUiState()) }
+        AllowanceScreen(uiState = state, onAddExpense = { title, amount ->
+            // 将新支出插入列表头部，便于用户添加后立即在顶部看到最新记录
+            state = state.copy(
+                expenses = listOf(ExpenseItem(title = title, amount = amount)) + state.expenses
+            )
+        }, onDeleteExpense = { id ->
+            // 根据 id 过滤掉被左滑移除的支出条目
+            state = state.copy(
+                expenses = state.expenses.filterNot { it.id == id })
+        }, onBackClick = {})
+    }
+}

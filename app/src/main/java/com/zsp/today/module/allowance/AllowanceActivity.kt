@@ -1,21 +1,76 @@
 package com.zsp.today.module.allowance
 
 import android.os.Bundle
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import com.zsp.today.R
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
+/**
+ * @decs: 度支页
+ * @author: 郑少鹏
+ * @date: 2026/12/11 11:13
+ * @version: v 1.0
+ */
 class AllowanceActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContentView(R.layout.activity_allowance)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
+        // 原 XML 布局挂载方式
+        // 现由下方 setContent 接管界面渲染
+        //setContentView(R.layout.activity_allowance)
+
+        // 原 View 体系手动处理系统栏避让 (insets) 写法
+        // 现由 AllowanceScreen 内部 Scaffold 的 innerPadding 自动处理
+        /*ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
+        }*/
+
+        // 将 Compose UI 树挂载到当前 Activity 作为根内容
+        // 替代传统 setContentView(R.layout.xxx)
+        setContent {
+            // 应用 Material 3 主题容器
+            // 为内部组件提供颜色、排版 (Typography) 与圆角规范上下文
+
+            // 后续若要对接项目自身视觉风格
+            // 可替换为自定义主题封装组件
+            MaterialTheme {
+                // 在当前组合 (Composition) 生命周期内创建并保持可变状态：
+                // - remember：确保重组 (Recomposition) 时不会重新初始化为默认 AllowanceUiState()
+                // - mutableStateOf(...)：包装状态对象，当引用被赋值为新实例时，读取该状态的 Composable 会自动重组刷新。
+
+                // 学习阶段先放在 Activity 内验证闭环
+                // 后续进阶时可抽离到 ViewModel + StateFlow
+                var uiState by remember { mutableStateOf(AllowanceUiState()) }
+
+                // 渲染度支主界面
+                // 采用 “状态向下流动 (uiState)、事件向上传递 (onXxx)” 的单向数据流模式
+                AllowanceScreen(
+                    uiState = uiState,
+                    // 新增支出回调：根据用户输入的用途和金额构造新条目
+                    // 通过 data class 的 copy() 生成新的不可变状态对象 (新列表放在最前)
+                    // 触发界面与水位 / 余量计算联动更新
+                    onAddExpense = { title, amount ->
+                        val newItem = ExpenseItem(title = title, amount = amount)
+                        uiState = uiState.copy(
+                            expenses = (listOf(newItem) + uiState.expenses)
+                        )
+                    },
+                    // 删除 / 撤销支出回调：过滤掉指定 id 的消费记录并生成新状态
+                    // 触发列表移除及剩余额度、水位比例的自动回升刷新
+                    onDeleteExpense = { id ->
+                        uiState = uiState.copy(
+                            expenses = uiState.expenses.filterNot { it.id == id })
+                    },
+                    // 顶部返回按钮回调：交由 Activity 结束当前页面
+                    onBackClick = { finish() })
+            }
         }
     }
 }
