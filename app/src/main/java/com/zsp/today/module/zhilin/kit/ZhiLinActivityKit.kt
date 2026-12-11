@@ -8,7 +8,6 @@ import com.zsp.today.module.camera.CameraActivity
 import com.zsp.today.module.zhilin.bean.ZhiLinMenuAction
 import com.zsp.today.module.zhilin.bean.ZhiLinMenuEnum
 import com.zsp.today.module.zhilin.carousel.CarouselActivity
-import com.zsp.today.module.zhilin.collaboration.CollaborationActivity
 import com.zsp.today.module.zhilin.compose.ComposeActivity
 import com.zsp.today.module.zhilin.customview.CustomViewActivity
 import com.zsp.today.module.zhilin.floating.FloatingActivity
@@ -144,14 +143,6 @@ class ZhiLinActivityKit {
             }
 
             8 -> {
-                val fromThisToCollaborationActivityIntent =
-                    Intent(appCompatActivity, CollaborationActivity::class.java)
-                TransitionKit.getInstance().jumpWithTransition(
-                    appCompatActivity, view, fromThisToCollaborationActivityIntent, false
-                )
-            }
-
-            9 -> {
                 val fromThisToFloatingActivityIntent =
                     Intent(appCompatActivity, FloatingActivity::class.java)
                 TransitionKit.getInstance().jumpWithTransition(
@@ -159,7 +150,7 @@ class ZhiLinActivityKit {
                 )
             }
 
-            10 -> {
+            9 -> {
                 val fromThisToOverlayActivityIntent =
                     Intent(appCompatActivity, OverlayActivity::class.java)
                 TransitionKit.getInstance().jumpWithTransition(
@@ -167,7 +158,7 @@ class ZhiLinActivityKit {
                 )
             }
 
-            11 -> {
+            10 -> {
                 val fromThisToCarouselActivityIntent =
                     Intent(appCompatActivity, CarouselActivity::class.java)
                 TransitionKit.getInstance().jumpWithTransition(
@@ -175,7 +166,7 @@ class ZhiLinActivityKit {
                 )
             }
 
-            12 -> {
+            11 -> {
                 val fromThisToPoetryActivityIntent =
                     Intent(appCompatActivity, PoetryActivity::class.java)
                 TransitionKit.getInstance().jumpWithTransition(
@@ -183,7 +174,7 @@ class ZhiLinActivityKit {
                 )
             }
 
-            13 -> {
+            12 -> {
                 val fromThisToNetworkActivityIntent =
                     Intent(appCompatActivity, NetworkActivity::class.java)
                 TransitionKit.getInstance().jumpWithTransition(
@@ -191,7 +182,7 @@ class ZhiLinActivityKit {
                 )
             }
 
-            14 -> {
+            13 -> {
                 val fromThisToCameraActivityIntent =
                     Intent(appCompatActivity, CameraActivity::class.java)
                 TransitionKit.getInstance().jumpWithTransition(

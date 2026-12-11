@@ -42,10 +42,6 @@ public enum ZhiLinMenuEnum {
      */
     HISTORY(ZhiLinMenuAction.History.INSTANCE, R.drawable.ic_widget_cos_24dp, "历史", true),
     /**
-     * 联动
-     */
-    COLLABORATION(ZhiLinMenuAction.COLLABORATION.INSTANCE, R.drawable.ic_widget_cos_24dp, "联动", true),
-    /**
      * 悬浮
      */
     FLOATING(ZhiLinMenuAction.FLOATING.INSTANCE, R.drawable.ic_widget_cos_24dp, "悬浮", true),

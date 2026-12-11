@@ -13,7 +13,6 @@ sealed class ZhiLinMenuAction {
     object CustomView : ZhiLinMenuAction()
     object Mvp : ZhiLinMenuAction()
     object History : ZhiLinMenuAction()
-    object COLLABORATION : ZhiLinMenuAction()
     object FLOATING : ZhiLinMenuAction()
     object OVERLAY : ZhiLinMenuAction()
     object CAROUSEL : ZhiLinMenuAction()
@@ -31,13 +30,12 @@ sealed class ZhiLinMenuAction {
                 is CustomView -> 5
                 is Mvp -> 6
                 is History -> 7
-                is COLLABORATION -> 8
-                is FLOATING -> 9
-                is OVERLAY -> 10
-                is CAROUSEL -> 11
-                is POETRY -> 12
-                is NETWORK -> 13
-                is CAMERA -> 14
+                is FLOATING -> 8
+                is OVERLAY -> 9
+                is CAROUSEL -> 10
+                is POETRY -> 11
+                is NETWORK -> 12
+                is CAMERA -> 13
             }
         }
     }
