@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -40,10 +41,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zsp.core.R
 import java.util.Locale
 
 /**
@@ -117,22 +121,49 @@ fun AllowanceScreen(
             ) {
                 // 用途输入框：weight(1f) 撑满扣除金额框与按钮后的剩余水平空间，限制单行避免撑高表单
                 OutlinedTextField(
+                    // 输入框当前显示的文本内容 (绑定状态变量)
                     value = expenseTitle,
+                    // 文本发生变化时的回调，实时更新状态
                     onValueChange = { expenseTitle = it },
-                    label = { Text("用途") },
+                    // 浮动标签 (未输入时在框内提示，获得焦点或有内容时上浮到边框左上角)
+                    label = {
+                        Text(
+                            text = "用途",
+                            // 从 dimens.xml 读取标签字号 (dimensionResource 返回 Dp，通过 .value.sp 转为 TextUnit)
+                            fontSize = dimensionResource(R.dimen.sp_12).value.sp
+                        )
+                    },
+                    // 限制为单行输入，禁止回车换行
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    // 继承当前默认文本样式，仅覆盖输入内容的字体大小
+                    textStyle = LocalTextStyle.current.copy(
+                        fontSize = dimensionResource(R.dimen.sp_14).value.sp
+                    ),
+                    // 设置输入框外边框为 12dp 的圆角矩形
+                    shape = RoundedCornerShape(12.dp),
+                    // 在父级 Row 中按权重分配剩余水平宽度
                     modifier = Modifier.weight(1f)
                 )
 
                 // 金额输入框：固定 105.dp 宽度控制紧凑度，指定 Decimal 键盘方便输入带小数的金额
                 OutlinedTextField(
+                    // 输入框当前显示的文本内容 (绑定状态变量)
                     value = expenseAmountText,
+                    // 文本发生变化时的回调，实时更新状态
                     onValueChange = { expenseAmountText = it },
-                    label = { Text("金额") },
+                    // 浮动标签 (未输入时在框内提示，获得焦点或有内容时上浮到边框左上角)
+                    label = {
+                        Text(
+                            text = "金额",
+                            // 从 dimens.xml 读取标签字号 (dimensionResource 返回 Dp，通过 .value.sp 转为 TextUnit)
+                            fontSize = dimensionResource(R.dimen.sp_12).value.sp
+                        )
+                    },
+                    // 限制为单行输入，禁止回车换行
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = RoundedCornerShape(14.dp),
+                    // 设置输入框外边框为 12dp 的圆角矩形
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.width(105.dp)
                 )
 
@@ -149,11 +180,15 @@ fun AllowanceScreen(
                             expenseTitle = ""
                             expenseAmountText = ""
                         }
-                    }, shape = RoundedCornerShape(14.dp),
+                    }, shape = RoundedCornerShape(12.dp),
                     // 增大垂直内边距使按钮高度与 OutlinedTextField 视觉对齐
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)
                 ) {
-                    Text("支出")
+                    Text(
+                        text = "支出",
+                        // 从 dimens.xml 读取标签字号 (dimensionResource 返回 Dp，通过 .value.sp 转为 TextUnit)
+                        fontSize = dimensionResource(R.dimen.sp_12).value.sp
+                    )
                 }
             }
 
