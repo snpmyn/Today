@@ -100,6 +100,7 @@ dependencies {
     api libs.animation
     api libs.material3
     api libs.activity.compose
+    api libs.androidx.material.icons.extended
     api libs.ui
     debugApi libs.ui.tooling
     api libs.ui.tooling.preview

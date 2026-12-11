@@ -110,9 +110,6 @@
             android:name=".module.zhilin.floating.FloatingActivity"
             android:exported="false" />
         <activity
-            android:name=".module.zhilin.collaboration.CollaborationActivity"
-            android:exported="false" />
-        <activity
             android:name=".module.zhilin.history.HistoryActivity"
             android:exported="false" />
         <activity
@@ -135,6 +132,9 @@
             android:exported="false" />
         <activity
             android:name=".module.zhilin.ZhiLinActivity"
+            android:exported="false" />
+        <activity
+            android:name=".module.allowance.AllowanceActivity"
             android:exported="false" />
         <activity
             android:name=".module.detect.DetectActivity"

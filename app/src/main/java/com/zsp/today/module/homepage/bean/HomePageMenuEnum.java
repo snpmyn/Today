@@ -38,9 +38,13 @@ public enum HomePageMenuEnum {
      */
     DETECT(7, R.drawable.ic_home_page_menu_detect_cos_24dp, "HomePageMenuDetect@One", "探测", true),
     /**
+     * 度支
+     */
+    ALLOWANCE(8, R.drawable.ic_home_page_menu_allowance_cos_24dp, "HomePageMenuAllowance@One", "度支", true),
+    /**
      * 知林
      */
-    ZHI_LIN(8, R.drawable.ic_home_page_menu_zhi_lin_cos_24dp, "HomePageMenuZhiLin@One", "知林", true);
+    ZHI_LIN(9, R.drawable.ic_home_page_menu_zhi_lin_cos_24dp, "HomePageMenuZhiLin@One", "知林", true);
     /**
      * 菜单 ID
      */

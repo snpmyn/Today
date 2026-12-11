@@ -17,6 +17,7 @@ import com.google.android.material.carousel.HeroCarouselStrategy;
 import com.zsp.today.R;
 import com.zsp.today.application.App;
 import com.zsp.today.module.account.AccountHomeActivity;
+import com.zsp.today.module.allowance.AllowanceActivity;
 import com.zsp.today.module.dangerous.DangerousActivity;
 import com.zsp.today.module.detect.DetectActivity;
 import com.zsp.today.module.function.database.FunctionDataBaseTable;
@@ -337,8 +338,12 @@ public class HomePageFragmentKit {
             case 7:
                 IntentJump.getInstance().jump(null, appCompatActivity, false, DetectActivity.class);
                 break;
-            // 知林
+            // 度支
             case 8:
+                IntentJump.getInstance().jump(null, appCompatActivity, false, AllowanceActivity.class);
+                break;
+            // 知林
+            case 9:
                 IntentJump.getInstance().jump(null, appCompatActivity, false, ZhiLinActivity.class);
                 break;
             default:
