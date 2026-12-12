@@ -9,9 +9,23 @@ import java.util.UUID
  * @version: v 1.0
  */
 enum class AllowanceLevel {
-    ABUNDANT, // 充裕 (> 50%)
-    MODERATE, // 适中 (20% ~ 50%)
-    LOW       // 吃紧 (< 20%)
+    /**
+     * 充裕
+     * > 50%
+     */
+    ABUNDANT,
+
+    /**
+     * 适中
+     * 20% ~ 50%
+     */
+    MODERATE,
+
+    /**
+     * 吃紧
+     * < 20%
+     */
+    LOW
 }
 
 data class ExpenseItem(
