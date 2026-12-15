@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -161,7 +162,7 @@ fun AllowanceScreen(
                     text = "左滑可撤销",
                     maxLines = 1,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colorResource(id = R.color.color_FFEE6002)
                 )
             }
 
@@ -248,7 +249,7 @@ fun AllowanceScreen(
         // 快捷录入底部弹窗：点击右下角悬浮按钮后弹出
         if (showAddSheet) {
             ModalBottomSheet(
-                onDismissRequest = { showAddSheet = false }, sheetState = sheetState
+                onDismissRequest = dismissSheet, sheetState = sheetState
             ) {
                 AddExpenseSheetContent(
                     onDismiss = dismissSheet, onSubmit = { title, amount ->
@@ -355,7 +356,7 @@ private fun AddExpenseSheetContent(
                 horizontalArrangement = Arrangement.spacedBy(dimenDp(R.dimen.dp_8))
             ) {
 
-                // 提交按钮：解析并校验金额后触发新增回调，随后清空两个输入框
+                // 关闭按钮：清空草稿并收起底部弹窗
                 Button(
                     onClick = {
                         expenseTitle = ""
