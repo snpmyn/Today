@@ -251,7 +251,7 @@ fun AllowanceScreen(
                 onDismissRequest = { showAddSheet = false }, sheetState = sheetState
             ) {
                 AddExpenseSheetContent(
-                    onSubmit = { title, amount ->
+                    onDismiss = dismissSheet, onSubmit = { title, amount ->
                         onAddExpense(title, amount)
                         dismissSheet()
                     })
@@ -270,7 +270,7 @@ fun AllowanceScreen(
  */
 @Composable
 private fun AddExpenseSheetContent(
-    onSubmit: (title: String, amount: Double) -> Unit
+    onDismiss: () -> Unit, onSubmit: (title: String, amount: Double) -> Unit
 ) {
     // 局部草稿状态：支出用途文本；仅用于输入框交互，成功提交后立即重置为空串
     var expenseTitle by remember { mutableStateOf("") }
@@ -350,31 +350,57 @@ private fun AddExpenseSheetContent(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // 提交按钮：解析并校验金额后触发新增回调，随后清空两个输入框
-            Button(
-                onClick = {
-                    // 尝试将输入转换为 Double；若格式非法 (如空串、多个小数点、非数字) 则为 null
-                    val amount = expenseAmountText.toDoubleOrNull()
-                    // 仅允许严格大于 0.0 的正数金额提交
-                    if (amount != null && amount > 0.0) {
-                        // 用途为空白时回退至默认名称“日常度支”
-                        onSubmit(expenseTitle.ifBlank { "日常度支" }, amount)
-                        // 重置本地草稿状态，准备下一笔录入
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(dimenDp(R.dimen.dp_8))
+            ) {
+
+                // 提交按钮：解析并校验金额后触发新增回调，随后清空两个输入框
+                Button(
+                    onClick = {
                         expenseTitle = ""
                         expenseAmountText = ""
-                    }
-                },
-                shape = RoundedCornerShape(12.dp),
-                // 增大垂直内边距使按钮高度与 OutlinedTextField 视觉对齐
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "支出",
-                    // 从 dimens.xml 读取标签字号 (dimensionResource 返回 Dp，通过 .value.sp 转为 TextUnit)
-                    fontSize = dimensionResource(R.dimen.sp_12).value.sp
-                )
+                        onDismiss()
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    // 增大垂直内边距使按钮高度与 OutlinedTextField 视觉对齐
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "关闭",
+                        // 从 dimens.xml 读取标签字号 (dimensionResource 返回 Dp，通过 .value.sp 转为 TextUnit)
+                        fontSize = dimensionResource(R.dimen.sp_12).value.sp
+                    )
+                }
+
+                // 提交按钮：解析并校验金额后触发新增回调，随后清空两个输入框
+                Button(
+                    onClick = {
+                        // 尝试将输入转换为 Double；若格式非法 (如空串、多个小数点、非数字) 则为 null
+                        val amount = expenseAmountText.toDoubleOrNull()
+                        // 仅允许严格大于 0.0 的正数金额提交
+                        if (amount != null && amount > 0.0) {
+                            // 用途为空白时回退至默认名称“日常度支”
+                            onSubmit(expenseTitle.ifBlank { "日常度支" }, amount)
+                            // 重置本地草稿状态，准备下一笔录入
+                            expenseTitle = ""
+                            expenseAmountText = ""
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    // 增大垂直内边距使按钮高度与 OutlinedTextField 视觉对齐
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "支出",
+                        // 从 dimens.xml 读取标签字号 (dimensionResource 返回 Dp，通过 .value.sp 转为 TextUnit)
+                        fontSize = dimensionResource(R.dimen.sp_12).value.sp
+                    )
+                }
             }
+
         }
     }
 }
