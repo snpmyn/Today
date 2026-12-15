@@ -218,7 +218,7 @@ fun AllowanceScreen(
                     val dismissState = rememberSwipeToDismissBoxState()
 
                     // 副作用监听：当滑动状态确认停留在 EndToStart (从右向左滑动触发消失) 时，通知外部删除该记录
-                    LaunchedEffect(dismissState.currentValue, item.id) {
+                    LaunchedEffect(dismissState.currentValue) {
                         if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
                             onDeleteExpense(item.id)
                         }
@@ -229,9 +229,12 @@ fun AllowanceScreen(
                         state = dismissState,
                         // 禁用从左向右滑动 (StartToEnd)，仅保留从右向左滑动 (EndToStart) 用于撤销 / 删除
                         enableDismissFromStartToEnd = false, backgroundContent = {
-                            // 底层背景色随滑动目标状态 (targetValue) 平滑过渡：达到左滑删除阈值时显示红色提示底色
+                            // 处于从右向左滑动方向时显示红色提示底色，便于滑动过程中及时看到删除反馈
+                            val isSwipingLeft =
+                                dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
+                            // 底层背景色随滑动方向状态平滑过渡
                             val bgColor by animateColorAsState(
-                                targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
+                                targetValue = if (isSwipingLeft) {
                                     Color(0xFFE57373)
                                 } else {
                                     Color.Transparent
