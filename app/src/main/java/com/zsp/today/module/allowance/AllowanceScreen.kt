@@ -16,11 +16,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -89,26 +87,23 @@ fun AllowanceScreen(
     var expenseAmountText by remember { mutableStateOf("") }
 
     // Material 3 页面脚手架：协调顶部栏、内容区 Insets / 内边距分配
+
+    // Scaffold 是页面级骨架
+    // 统筹 bottomBar、snackbarHost 与主内容区
+    // 并把避让系统栏和顶部栏后的 innerPadding 传给内容 lambda
     Scaffold(
-        modifier = modifier.fillMaxSize(), topBar = {
-            // 顶部应用栏：展示页面标题“度支”与左侧返回导航按钮
-            TopAppBar(title = { Text("度支") }, navigationIcon = {
-                // 导航返回按钮：使用 AutoMirrored 图标以适配从右到左 (RTL) 布局镜像
-                IconButton(onClick = onBackClick) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "返回"
-                    )
-                }
-            })
-        }) { innerPadding ->
+        // 根容器接住外部传进来的 modifier
+        modifier = modifier.fillMaxSize()
+    ) { innerPadding ->
         // 主体垂直布局：innerPadding 避让 TopAppBar 及系统栏，再叠加页面统一外边距 (水平 16.dp，垂直 8.dp)
         Column(
+            // 内部容器新建自己的 Modifier
+            // 不再重复挂外部的 modifier
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(dimenDp(R.dimen.dp_16)),
+            verticalArrangement = Arrangement.spacedBy(dimenDp(R.dimen.dp_12))
         ) {
             // 1. 顶部概览卡片：展示当前度支核心数据 (如总额、已支出、剩余额度等)
             AllowanceHeroCard(uiState = uiState)
@@ -116,7 +111,7 @@ fun AllowanceScreen(
             // 2. 快捷录入区域：横向排列“用途输入框”、“金额输入框”与“支出提交按钮”
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(dimenDp(R.dimen.dp_8)),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // 用途输入框：weight(1f) 撑满扣除金额框与按钮后的剩余水平空间，限制单行避免撑高表单
@@ -130,17 +125,17 @@ fun AllowanceScreen(
                         Text(
                             text = "用途",
                             // 从 dimens.xml 读取标签字号 (dimensionResource 返回 Dp，通过 .value.sp 转为 TextUnit)
-                            fontSize = dimensionResource(R.dimen.sp_12).value.sp
+                            fontSize = dimenSp(R.dimen.sp_12)
                         )
                     },
                     // 限制为单行输入，禁止回车换行
                     singleLine = true,
                     // 继承当前默认文本样式，仅覆盖输入内容的字体大小
                     textStyle = LocalTextStyle.current.copy(
-                        fontSize = dimensionResource(R.dimen.sp_14).value.sp
+                        fontSize = dimenSp(R.dimen.sp_14)
                     ),
                     // 设置输入框外边框为 12dp 的圆角矩形
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(dimenDp(R.dimen.dp_12)),
                     // 在父级 Row 中按权重分配剩余水平宽度
                     modifier = Modifier.weight(1f)
                 )
@@ -156,15 +151,15 @@ fun AllowanceScreen(
                         Text(
                             text = "金额",
                             // 从 dimens.xml 读取标签字号 (dimensionResource 返回 Dp，通过 .value.sp 转为 TextUnit)
-                            fontSize = dimensionResource(R.dimen.sp_12).value.sp
+                            fontSize = dimenSp(R.dimen.sp_12)
                         )
                     },
                     // 限制为单行输入，禁止回车换行
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     // 设置输入框外边框为 12dp 的圆角矩形
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.width(105.dp)
+                    shape = RoundedCornerShape(dimenDp(R.dimen.dp_12)),
+                    modifier = Modifier.width(dimenDp(R.dimen.dp_100))
                 )
 
                 // 提交按钮：解析并校验金额后触发新增回调，随后清空两个输入框
@@ -193,11 +188,24 @@ fun AllowanceScreen(
             }
 
             // 3. 明细分组标题：说明支持左滑手势撤销记录
-            Text(
-                text = "度支明细（左滑可撤销）",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(dimenDp(R.dimen.dp_8)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "度支明细",
+                    maxLines = 1,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "左滑可撤销",
+                    maxLines = 1,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             // 4. 支出明细滚动列表：weight(1f) 占据 Column 剩余高度，仅渲染可见项以保证滚动性能
             LazyColumn(
