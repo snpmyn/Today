@@ -92,7 +92,7 @@ fun AllowanceHeroCard(
     // 从 0 到 2π 循环递增，驱动正弦波水平滚动。
     val wavePhase by infiniteTransition.animateFloat(
         initialValue = 0f,
-        targetValue = (2 * PI).toFloat(), // PI 为 Double，需显式 `.toFloat()` 匹配 Float 动画类型
+        targetValue = (2 * PI).toFloat(), // PI 为 Double，需显式 `.toFloat()` 匹配 Float 动画类型。
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 3200, easing = LinearEasing), // 匀速流动
             repeatMode = RepeatMode.Restart // 到达 2π 后从 0 重新开始，实现无缝周期衔接。
@@ -105,10 +105,10 @@ fun AllowanceHeroCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(210.dp),
-        shape = RoundedCornerShape(24.dp),
+            .height(dimenDp(com.zsp.core.R.dimen.dp_210)),
+        shape = RoundedCornerShape(dimenDp(com.zsp.core.R.dimen.dp_24)),
         color = themeColor.copy(alpha = 0.08f), // 复用 themeColor 并调整透明度作为浅色底板
-        tonalElevation = 2.dp
+        tonalElevation = dimenDp(com.zsp.core.R.dimen.dp_2)
     ) {
         // 语法规则：层叠布局 `Box`
         // `Box` 中的子组件按声明顺序从下到上叠加绘制：先画波浪 Canvas，再画前景文字 Column
@@ -164,7 +164,7 @@ fun AllowanceHeroCard(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(20.dp),
+                    .padding(dimenDp(com.zsp.core.R.dimen.dp_20)),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 // 顶部栏：左侧额度名称 + 右侧剩余百分比胶囊徽章
@@ -188,7 +188,10 @@ fun AllowanceHeroCard(
                             // 语法规则：字符串模板 `${...}`
                             // 表达式在字符串插值中求值；`(animatedRatio * 100).toInt()` 将比例转为整数百分比
                             text = "余 ${(animatedRatio * 100).toInt()}%",
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(
+                                horizontal = dimenDp(com.zsp.core.R.dimen.dp_10),
+                                vertical = dimenDp(com.zsp.core.R.dimen.dp_4)
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = themeColor
