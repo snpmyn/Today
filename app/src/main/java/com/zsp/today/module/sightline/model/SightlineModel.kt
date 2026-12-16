@@ -160,11 +160,6 @@ fun resolveTwentyFourMountain(rawAzimuth: Float): TwentyFourMountain { // 根据
     return TwentyFourMountains[index] // 返回对应山位信息
 }
 
-/*fun calculateDirectionInfo(rawAzimuth: Float): Pair<String, String> { // 保留的历史注释接口
-    val summary = calculateDirectionSummary(rawAzimuth)
-    return summary.directionText to summary.sittingAndFacing
-}*/
-
 fun calculateDirectionSummary(rawAzimuth: Float): DirectionSummary { // 计算完整朝向、卦象与山位汇总信息
     val norm = normalizeAzimuthDeg(rawAzimuth) // 归一化浮点方位角
     val deg = norm.roundToInt() % 360 // 四舍五入为整数角度（360 折回 0）
@@ -207,7 +202,7 @@ fun calculateDirectionSummary(rawAzimuth: Float): DirectionSummary { // 计算�
     // 计算当前方位相对所在山位中心线的有向偏移角（-7.5°..+7.5°，正数为顺时针偏东，负数为逆时针偏西）
     val signedOffset = ((norm - mountain.centerAngle + 540f) % 360f) - 180f // 跨 0° 安全的有向角差
     val offsetDeg = abs(signedOffset).roundToInt() // 取整后的偏转绝对度数
-    val offsetText = when { // 按偏转角生成当前山位内的居中/偏转描述
+    val offsetText = when { // 按偏转角生成当前山位内的居中 / 偏转描述
         offsetDeg == 0 -> "正中" // 接近山位中心线时显示正中
         signedOffset > 0f -> "偏东 ${offsetDeg}°" // 顺时针偏离中心线为偏东
         else -> "偏西 ${offsetDeg}°" // 逆时针偏离中心线为偏西

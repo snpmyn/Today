@@ -1,5 +1,4 @@
 package com.zsp.today.module.sightline.screen // 声明当前文件所属的包名
-
 import android.content.res.Configuration // 导入配置类，用于预览与夜间模式设置
 import androidx.compose.animation.core.Spring // 导入弹簧动画参数类
 import androidx.compose.animation.core.animateFloatAsState // 导入单值浮点数动画状态 Hook
@@ -51,6 +50,8 @@ import androidx.compose.ui.tooling.preview.Preview // 导入预览注解
 import androidx.compose.ui.unit.dp // 导入 dp 单位
 import androidx.compose.ui.unit.min // 导入取较小 Dp 值的工具函数
 import com.zsp.core.R // 导入 core 模块资源 R 类（用于 dimensionResource）
+import com.zsp.today.module.allowance.dimenDp
+import com.zsp.today.module.allowance.dimenSp
 import com.zsp.today.module.sightline.model.BaguaSectors
 import com.zsp.today.module.sightline.model.CompassData
 import com.zsp.today.module.sightline.model.TwentyFourMountains
@@ -65,7 +66,7 @@ import kotlin.math.sin // 导入正弦函数
 /**
  * Created on 2026/12/3.
  * @author 郑少鹏
- * @desc 参象调色板
+ * @desc 参象主界面
  */
 private data class SightlinePalette( // 参象页主题调色板数据类，统一管理深浅色配色
     val isDark: Boolean, // 是否为深色主题
@@ -182,7 +183,7 @@ fun FengShuiScreen(
     modifier: Modifier = Modifier, data: CompassData = CompassData() // 外部修饰符与默认示例数据
 ) {
     val palette = rememberSightlinePalette() // 获取当前主题调色板
-    val padScreen = dimensionResource(R.dimen.dp_16) // 读取页面外边距资源（16.dp）
+    val padScreen = dimenDp(R.dimen.dp_16) // 读取页面外边距资源（16.dp）
     // 【空间与布局说明】根 `Box` `fillMaxSize()` 铺满屏幕，`systemBarsPadding()` 避让系统状态栏与导航栏，`padding(padScreen)` 为整页统一留出 `16.dp` 边距。
     Box( // 根容器，铺满全屏并绘制垂直渐变背景
         modifier = modifier
@@ -210,7 +211,8 @@ fun FengShuiScreen(
                     .weight(1f), contentAlignment = Alignment.Center // 占用剩余全部垂直空间，内部居中
             ) {
                 // 为罗盘上方外部指示标、外圈光晕内边距及外边距留出纵向空间余量
-                val availH = (maxHeight - 20.dp).coerceAtLeast(0.dp) // 扣除上下余量后的可用高度，最小为 0.dp
+                val availH =
+                    (maxHeight - dimenDp(R.dimen.dp_20)).coerceAtLeast(dimenDp(R.dimen.dp_0)) // 扣除上下余量后的可用高度，最小为 0.dp
                 val dialSize = min(maxWidth * 0.88f, availH * 0.86f) // 取宽高的较小比例作为罗盘边长，保证不超界且为正方形
                 CompassWheelSection( // 渲染罗盘转盘组件
                     azimuth = data.azimuth,
@@ -220,7 +222,7 @@ fun FengShuiScreen(
             }
 
             // 【空间与布局说明】用 `8.dp` 高度的 `Spacer` 分隔上方自适应罗盘与中间朝向横幅。
-            Spacer(modifier = Modifier.height(8.dp)) // 罗盘与朝向横幅之间的纵向间距 8.dp
+            Spacer(modifier = Modifier.height(dimenDp(R.dimen.dp_8))) // 罗盘与朝向横幅之间的纵向间距 8.dp
 
             // 【空间与布局说明】`fillMaxWidth()` + `wrapContentHeight()` 让横幅外层高度随文字和徽章内容自然撑开，避免小屏或大字号下末行裁切。
             Box( // 朝向与卦象横幅外层容器
@@ -235,7 +237,7 @@ fun FengShuiScreen(
             }
 
             // 【空间与布局说明】用 `16.dp` 高度的 `Spacer` 拉开中间横幅与底部 2x3 网格的呼吸间距。
-            Spacer(modifier = Modifier.height(16.dp)) // 横幅与底部 2x3 数据网格之间的间距 16.dp
+            Spacer(modifier = Modifier.height(dimenDp(R.dimen.dp_16))) // 横幅与底部 2x3 数据网格之间的间距 16.dp
 
             Box( // 底部环境指标网格外层容器
                 modifier = Modifier
@@ -307,8 +309,8 @@ private fun CompassWheelSection(
     val degreeTicks = remember { listOf(30, 60, 120, 150, 210, 240, 300, 330) } // 排除四正后的 30° 间隔刻度数字
 
     val cardinalLayouts = remember(textMeasurer, spCardinal, cardinalLabels) { // 预测量四正方位字排版结果
-        cardinalLabels.mapValues { (_, pair) ->
-            val (charText, charColor) = pair
+        cardinalLabels.mapValues { [_, pair] ->
+            val [charText, charColor] = pair
             textMeasurer.measure(
                 text = charText, style = TextStyle(
                     color = charColor, fontSize = spCardinal, fontWeight = FontWeight.Bold
@@ -547,7 +549,7 @@ private fun CompassWheelSection(
                 }
 
                 // 四正方位字（北、东、南、西）
-                cardinalLayouts.forEach { (deg, measured) -> // 遍历四个方向
+                cardinalLayouts.forEach { [deg, measured] -> // 遍历四个方向
                     rotate(degrees = deg.toFloat(), pivot = center) { // 以盘心为支点旋转到对应方位角度
                         drawText( // 在顶部对齐位置绘制方位字
                             textLayoutResult = measured, topLeft = Offset(
@@ -559,7 +561,7 @@ private fun CompassWheelSection(
                 }
 
                 // 30° 间隔角度数字：旋转对齐圆周方向，使数字朝向圆心/外沿更贴合环带
-                degreeLayouts.forEach { (deg, measured) -> // 遍历各角度数字
+                degreeLayouts.forEach { [deg, measured] -> // 遍历各角度数字
                     rotate(degrees = deg.toFloat(), pivot = center) { // 旋转到对应角度
                         drawText( // 绘制角度数字
                             textLayoutResult = measured, topLeft = Offset(
@@ -810,7 +812,11 @@ private fun BannerSideOrnament(
     palette: SightlinePalette, modifier: Modifier = Modifier
 ) {
     // 【空间与布局说明】固定 `8.dp` 宽、`28.dp` 高，竖线上下各留 `2.dp` 边距，菱形居中落在 `(cx, cy)`。
-    Canvas(modifier = modifier.size(width = 8.dp, height = 28.dp)) { // 固定 8.dp 宽、28.dp 高的装饰画布
+    Canvas(
+        modifier = modifier.size(
+            width = dimenDp(R.dimen.dp_8), height = dimenDp(R.dimen.dp_28)
+        )
+    ) { // 固定 8.dp 宽、28.dp 高的装饰画布
         val cx = size.width / 2f // 水平中线
         val cy = size.height / 2f // 垂直中线
         drawLine( // 绘制中间竖线
@@ -836,14 +842,13 @@ private fun BannerSideOrnament(
  */
 @Composable // 朝向与卦象信息横幅组件
 private fun DirectionBannerSection(data: CompassData, palette: SightlinePalette) {
-    val density = LocalDensity.current // 获取像素密度
-    val spDirName = with(density) { dimensionResource(R.dimen.sp_21).toSp() } // 方位名称字号
-    val spDirAngle = with(density) { dimensionResource(R.dimen.sp_25).toSp() } // 角度数字字号
-    val spSub = with(density) { dimensionResource(R.dimen.sp_11).toSp() } // 次要文案字号
-    val spBadge = with(density) { dimensionResource(R.dimen.sp_12).toSp() } // 卦象徽章字号
-    val padArrowEnd = dimensionResource(R.dimen.dp_6) // 左侧装饰与横幅间距
-    val padArrowStart = dimensionResource(R.dimen.dp_6) // 横幅与右侧装饰间距
-    val padBannerH = dimensionResource(R.dimen.dp_18) // 横幅内部左右水平内边距
+    val spDirName = dimenSp(R.dimen.sp_21) // 方位名称字号
+    val spDirAngle = dimenSp(R.dimen.sp_25) // 角度数字字号
+    val spSub = dimenSp(R.dimen.sp_11) // 次要文案字号
+    val spBadge = dimenSp(R.dimen.sp_12) // 卦象徽章字号
+    val padArrowEnd = dimenDp(R.dimen.dp_6) // 左侧装饰与横幅间距
+    val padArrowStart = dimenDp(R.dimen.dp_6) // 横幅与右侧装饰间距
+    val padBannerH = dimenDp(R.dimen.dp_18) // 横幅内部左右水平内边距
 
     val normalizedAzimuth = remember(data.azimuth) { normalizeAzimuthDeg(data.azimuth) } // 归一化方位角
     val summary =
@@ -878,18 +883,22 @@ private fun DirectionBannerSection(data: CompassData, palette: SightlinePalette)
             modifier = Modifier
                 .weight(1f) // 占据左右装饰之间的全部宽度
                 .wrapContentHeight() // 高度按内容撑开
-                .clip(RoundedCornerShape(24.dp)) // 24.dp 圆角裁剪
+                .clip(RoundedCornerShape(dimenDp(R.dimen.dp_24))) // 24.dp 圆角裁剪
                 .background(Brush.horizontalGradient(palette.bannerGradient)) // 水平渐变背景
                 .border(
-                    1.dp, palette.goldMain.copy(alpha = 0.55f), RoundedCornerShape(24.dp)
+                    dimenDp(R.dimen.dp_1),
+                    palette.goldMain.copy(alpha = 0.55f),
+                    RoundedCornerShape(dimenDp(R.dimen.dp_24))
                 ) // 金色圆角边框
-                .padding(vertical = 8.dp, horizontal = padBannerH), // 上下 8.dp、左右 padBannerH 内边距
+                .padding(
+                    vertical = dimenDp(R.dimen.dp_8), horizontal = padBannerH
+                ), // 上下 8.dp、左右 padBannerH 内边距
             contentAlignment = Alignment.Center // 内部居中
         ) {
             Column( // 卡片内四行信息垂直排列
                 modifier = Modifier.wrapContentHeight(), // 高度随子项自适应
                 horizontalAlignment = Alignment.CenterHorizontally, // 水平居中
-                verticalArrangement = Arrangement.spacedBy(6.dp) // 各行间距 6.dp
+                verticalArrangement = Arrangement.spacedBy(dimenDp(R.dimen.dp_6)) // 各行间距 6.dp
             ) {
                 Row( // 第一行：朝向名称 + 角度值
                     verticalAlignment = Alignment.CenterVertically,
@@ -906,7 +915,7 @@ private fun DirectionBannerSection(data: CompassData, palette: SightlinePalette)
                     )
                     val angleText = parts.getOrNull(1) // 角度部分（如“12°”）
                     if (!angleText.isNullOrEmpty()) { // 存在角度文本时紧跟显示
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(dimenDp(R.dimen.dp_6)))
                         Text(
                             text = angleText,
                             color = palette.dopamineActive,
@@ -932,19 +941,27 @@ private fun DirectionBannerSection(data: CompassData, palette: SightlinePalette)
                 // 【空间与布局说明】徽章用 `RoundedCornerShape(10.dp)` 裁剪后再加边框与 `9.dp x 2.dp` 内边距，内部 `MiniTrigramGlyph` 固定 `14.dp x 11.dp` 与卦名文字 `6.dp` 间距并排。
                 Box( // 第三行：卦象、山位与五行胶囊徽章（多巴胺昼夜适配高亮）
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(dimenDp(R.dimen.dp_10)))
                         .background(palette.dopamineBadgeBg)
-                        .border(0.8.dp, palette.dopamineBadgeBorder, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 9.dp, vertical = 2.dp)
+                        .border(
+                            0.8.dp,
+                            palette.dopamineBadgeBorder,
+                            RoundedCornerShape(dimenDp(R.dimen.dp_10))
+                        )
+                        .padding(
+                            horizontal = dimenDp(R.dimen.dp_9), vertical = dimenDp(R.dimen.dp_2)
+                        )
                 ) {
                     Row( // 徽章内部：微型三爻 + 文字说明
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(dimenDp(R.dimen.dp_6))
                     ) {
                         MiniTrigramGlyph( // 绘制微型三爻
                             linesFromBottom = summary.linesFromBottom,
                             lineColor = palette.dopamineActive,
-                            modifier = Modifier.size(width = 14.dp, height = 11.dp)
+                            modifier = Modifier.size(
+                                width = dimenDp(R.dimen.dp_14), height = dimenDp(R.dimen.dp_11)
+                            )
                         )
                         Text( // 显示“XX卦 · XX山 · 五行属X”
                             text = "${summary.guaName} · ${summary.mountainName} · 五行属${summary.element}",
@@ -1051,7 +1068,7 @@ private fun MetricsGridSection(
 
     // 【空间与布局说明】用 `BoxWithConstraints` 读出网格可用宽度 `maxWidth`，减去 2 个 `spacing`（`8.dp * 2`）后除以 3 得到 `tileSize`，让 6 张卡片严格保持等宽等高的正方形并对齐 3 列。
     BoxWithConstraints(modifier = modifier) { // 根据网格总宽度均分出 3 列正方形卡片边长
-        val spacing = 8.dp // 卡片之间水平与垂直间距
+        val spacing = dimenDp(R.dimen.dp_8) // 卡片之间水平与垂直间距
         val tileSize = (maxWidth - spacing * 2) / 3f // 单张正方形卡片边长
 
         Column( // 两行卡片垂直排列
@@ -1299,13 +1316,12 @@ private fun MetricTile(
     ratio: Float? = null, // 进度占比（0..1），为 null 时不点亮分段条
     barColor: Color = Color.Transparent // 分段条点亮颜色
 ) {
-    val density = LocalDensity.current // 获取像素密度
-    val spLabel = with(density) { dimensionResource(R.dimen.sp_11).toSp() } // 指标名大小
-    val spValue = with(density) { dimensionResource(R.dimen.sp_20).toSp() } // 主数值大小
-    val spUnit = with(density) { dimensionResource(R.dimen.sp_11).toSp() } // 单位大小
-    val spStatus = with(density) { dimensionResource(R.dimen.sp_11).toSp() } // 状态文案大小
-    val padTileH = dimensionResource(R.dimen.dp_9) // 卡片左右内边距
-    val padTileV = dimensionResource(R.dimen.dp_8) // 卡片上下内边距
+    val spLabel = dimenSp(R.dimen.sp_11) // 指标名大小
+    val spValue = dimenSp(R.dimen.sp_20) // 主数值大小
+    val spUnit = dimenSp(R.dimen.sp_11) // 单位大小
+    val spStatus = dimenSp(R.dimen.sp_11) // 状态文案大小
+    val padTileH = dimenDp(R.dimen.dp_9)  // 卡片左右内边距
+    val padTileV = dimenDp(R.dimen.dp_8) // 卡片上下内边距
 
     val totalBars = 8 // 分段进度条总格数
     val litBars =
@@ -1314,9 +1330,13 @@ private fun MetricTile(
     // 【空间与布局说明】卡片用 `Arrangement.SpaceBetween` 在垂直方向均匀拉开顶部标题、中部数值、可选分段条与底部状态；字体均用 `sp` 随系统字号缩放。
     Column( // 卡片内部垂直排布：顶行图标+名称、中行数值+单位、可选分段条、底行状态
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp)) // 14.dp 圆角裁剪
+            .clip(RoundedCornerShape(dimenDp(R.dimen.dp_14))) // 14.dp 圆角裁剪
             .background(palette.panelBg) // 卡片面板背景色
-            .border(1.dp, palette.panelBorder, RoundedCornerShape(14.dp)) // 卡片圆角边框
+            .border(
+                dimenDp(R.dimen.dp_1),
+                palette.panelBorder,
+                RoundedCornerShape(dimenDp(R.dimen.dp_14))
+            ) // 卡片圆角边框
             .padding(horizontal = padTileH, vertical = padTileV), // 卡片内边距
         verticalArrangement = Arrangement.SpaceBetween // 垂直方向均匀撑开分布
     ) {
@@ -1326,10 +1346,10 @@ private fun MetricTile(
                 tint = iconColor,
                 accentColor = accentColor,
                 modifier = Modifier
-                    .size(15.dp)
+                    .size(dimenDp(R.dimen.dp_15))
                     .align(Alignment.CenterVertically)
             )
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(dimenDp(R.dimen.dp_4)))
             Text(
                 text = label,
                 color = palette.inkSecondary,
@@ -1346,7 +1366,7 @@ private fun MetricTile(
                 fontSize = spValue,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.width(3.dp))
+            Spacer(modifier = Modifier.width(dimenDp(R.dimen.dp_3)))
             Text(text = unit, color = palette.inkSecondary, fontSize = spUnit)
         }
 
@@ -1354,14 +1374,14 @@ private fun MetricTile(
         if (hasBar) { // 若启用分段进度条则渲染 8 个水平小色块
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                horizontalArrangement = Arrangement.spacedBy(dimenDp(R.dimen.dp_3))
             ) {
                 repeat(totalBars) { index -> // 循环绘制 8 格
                     Box(
                         modifier = Modifier
                             .weight(1f) // 8 格等分卡片宽度
-                            .height(4.dp) // 每格高度 4.dp
-                            .clip(RoundedCornerShape(2.dp)) // 轻微圆角
+                            .height(dimenDp(R.dimen.dp_4)) // 每格高度 4.dp
+                            .clip(RoundedCornerShape(dimenDp(R.dimen.dp_2))) // 轻微圆角
                             .background(if (index < litBars) barColor else palette.barTrack) // 已点亮用 barColor，其余用轨道色
                     )
                 }

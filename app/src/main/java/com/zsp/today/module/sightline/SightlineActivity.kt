@@ -1,83 +1,82 @@
 package com.zsp.today.module.sightline // 声明当前文件所属的包名
-
-import android.Manifest // 导入系统权限常量类
-import android.annotation.SuppressLint // 导入 lint 警告抑制注解
-import android.content.BroadcastReceiver // 导入系统广播接收器基类
-import android.content.Context // 导入 Android 上下文类，用于访问系统服务、资源和权限
-import android.content.Intent // 导入意图类，用于承载广播或组件通信数据
-import android.content.IntentFilter // 导入意图过滤器，用于指定接收哪类广播
-import android.content.pm.PackageManager // 导入包管理器，用于判断权限是否已授予
-import android.content.res.Configuration // 导入配置类，用于识别深浅色模式及屏幕配置变化
-import android.hardware.GeomagneticField // 导入地磁模型类，可根据经纬度和海拔计算磁偏角
-import android.hardware.Sensor // 导入传感器类型常量类
-import android.hardware.SensorEvent // 导入单次传感器回调事件对象
-import android.hardware.SensorEventListener // 导入传感器数据与精度变化监听接口
-import android.hardware.SensorManager // 导入传感器管理器，用于获取与注册传感器
-import android.location.Location // 导入位置对象类，包含经纬度、海拔等信息
-import android.location.LocationListener // 导入位置更新回调接口
-import android.location.LocationManager // 导入位置管理器，用于获取 GPS / 网络 / 融合定位
-import android.media.AudioFormat // 导入音频格式常量（声道、采样位深等）
-import android.media.AudioRecord // 导入底层音频采集类，用于实时读取麦克风 PCM 数据
-import android.media.MediaRecorder // 导入音源常量（如麦克风 MIC）
-import android.os.BatteryManager // 导入电池管理器，用于读取电池温度等电量信息
-import android.os.Build // 导入 Android 系统版本常量类（SDK_INT）
-import android.os.Bundle // 导入键值对数据包类
-import android.os.CancellationSignal // 导入取消信号类，用于取消单次定位请求
-import android.os.SystemClock // 导入系统时钟工具类，用于获取单调递增耗时时间
-import android.view.Surface // 导入显示表面常量类（屏幕旋转方向 Surface.ROTATION_*）
-import android.view.WindowManager // 导入窗口管理器，用于获取旧版屏幕旋转角度
-import androidx.activity.compose.rememberLauncherForActivityResult // 导入 Compose 中发起权限/Activity 结果请求的 Hook
-import androidx.activity.enableEdgeToEdge // 导入启用 Edge-to-Edge 全屏延伸的扩展函数
-import androidx.activity.result.contract.ActivityResultContracts // 导入常见系统请求契约（单权限、多权限等）
-import androidx.appcompat.app.AppCompatActivity // 导入 AppCompat 基类 Activity
-import androidx.compose.foundation.background // 导入背景绘制修饰符
-import androidx.compose.foundation.border // 导入边框绘制修饰符
-import androidx.compose.foundation.clickable // 导入点击交互修饰符
-import androidx.compose.foundation.isSystemInDarkTheme // 导入读取系统深浅色模式的 Hook
-import androidx.compose.foundation.layout.Arrangement // 导入排列方式定义类（间距、对齐）
-import androidx.compose.foundation.layout.Box // 导入层叠/定位容器 Composable
-import androidx.compose.foundation.layout.Row // 导入水平排列容器 Composable
-import androidx.compose.foundation.layout.fillMaxSize // 导入占满父容器最大宽高修饰符
-import androidx.compose.foundation.layout.padding // 导入内/外边距修饰符
-import androidx.compose.foundation.layout.systemBarsPadding // 导入避让系统状态栏与导航栏内边距修饰符
-import androidx.compose.foundation.shape.RoundedCornerShape // 导入圆角矩形形状定义
-import androidx.compose.material3.Text // 导入 Material 3 文本组件
-import androidx.compose.runtime.Composable // 导入 Composable 函数注解
-import androidx.compose.runtime.DisposableEffect // 导入带清理逻辑的副作用 Hook
-import androidx.compose.runtime.LaunchedEffect // 导入随 key 启动协程的副作用 Hook
-import androidx.compose.runtime.getValue // 导入 Compose 状态委托取值扩展（by）
-import androidx.compose.runtime.mutableStateOf // 导入可观察状态创建函数
-import androidx.compose.runtime.remember // 导入组合期记忆缓存函数
-import androidx.compose.runtime.rememberUpdatedState // 导入保持最新值引用的副作用 Hook
-import androidx.compose.runtime.setValue // 导入 Compose 状态委托赋值扩展（by）
-import androidx.compose.ui.Alignment // 导入对齐方式常量
-import androidx.compose.ui.Modifier // 导入 Compose 修饰符链基础接口
-import androidx.compose.ui.draw.clip // 导入按形状裁剪修饰符
-import androidx.compose.ui.graphics.Color // 导入 Compose 颜色类
-import androidx.compose.ui.platform.ComposeView // 导入用于在传统 XML 布局中承载 Compose 的视图类
-import androidx.compose.ui.platform.LocalContext // 导入获取当前 Compose 上下文的 CompositionLocal
-import androidx.compose.ui.text.font.FontWeight // 导入字重枚举（Medium、SemiBold、Bold 等）
-import androidx.compose.ui.tooling.preview.Preview // 导入 Android Studio 预览注解
-import androidx.compose.ui.unit.dp // 导入 dp 单位扩展
-import androidx.compose.ui.unit.sp // 导入 sp 单位扩展
-import androidx.core.content.ContextCompat // 导入兼容层上下文工具，用于检查权限等
-import androidx.core.view.WindowCompat // 导入窗口兼容工具，用于控制状态栏/导航栏外观
-import androidx.lifecycle.Lifecycle // 导入生命周期状态枚举（如 ON_RESUME）
-import androidx.lifecycle.LifecycleEventObserver // 导入生命周期事件观察者接口
-import androidx.lifecycle.compose.LocalLifecycleOwner // 导入获取当前生命周期所有者的 CompositionLocal
-import com.zsp.today.R // 导入当前模块资源 R 类
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.hardware.GeomagneticField
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.SystemClock
+import android.view.Surface
+import android.view.WindowManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.zsp.today.R
+import com.zsp.today.module.allowance.dimenDp
+import com.zsp.today.module.allowance.dimenSp
 import com.zsp.today.module.sightline.model.CompassData
 import com.zsp.today.module.sightline.model.normalizeAzimuthDeg
 import com.zsp.today.module.sightline.screen.FengShuiScreen
-import kotlinx.coroutines.Dispatchers // 导入协程调度器（Main、IO 等）
-import kotlinx.coroutines.isActive // 导入协程是否仍处于活跃状态的扩展属性
-import kotlinx.coroutines.withContext // 导入切换协程调度器执行挂起块的挂起函数
-import kotlin.math.abs // 导入绝对值函数
-import kotlin.math.hypot // 导入直角三角形斜边函数 sqrt(x^2 + y^2)
-import kotlin.math.log10 // 导入以 10 为底的对数函数
-import kotlin.math.round // 导入四舍五入取整函数
-import kotlin.math.roundToInt // 导入浮点数四舍五入为 Int 的扩展函数
-import kotlin.math.sqrt // 导入平方根函数
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.log10
+import kotlin.math.round
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * @decs: 参象页
@@ -146,7 +145,10 @@ private fun SightlineContent(
             modifier = Modifier // 设置开关定位与边距
                 .align(Alignment.TopEnd) // 对齐到父容器右上角
                 .systemBarsPadding() // 避让顶部状态栏等系统栏区域
-                .padding(top = 16.dp, end = 16.dp) // 距离顶部与右侧各留 16.dp 边距
+                .padding(
+                    top = dimenDp(com.zsp.core.R.dimen.dp_16),
+                    end = dimenDp(com.zsp.core.R.dimen.dp_16)
+                ) // 距离顶部与右侧各留 16.dp 边距
         )
     }
 }
@@ -183,19 +185,26 @@ private fun TrueNorthToggleChip(
     // 【空间与布局说明】`Modifier` 自上而下生效：先 `clip` 裁出 `16.dp` 圆角，再填 `background`、画 `border`，最后用 `padding(horizontal = 10.dp, vertical = 5.dp)` 控制胶囊内部文字留白；`spacedBy(4.dp)` 控制内部元素间距。
     Row( // 水平胶囊容器
         modifier = modifier // 应用外部传入的位置与边距修饰符
-            .clip(RoundedCornerShape(16.dp)) // 先按 16.dp 圆角裁剪
+            .clip(RoundedCornerShape(dimenDp(com.zsp.core.R.dimen.dp_16))) // 先按 16.dp 圆角裁剪
             .background(bgColor) // 填充计算后的背景色
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp)) // 绘制 1.dp 圆角边框
+            .border(
+                dimenDp(com.zsp.core.R.dimen.dp_1),
+                borderColor,
+                RoundedCornerShape(dimenDp(com.zsp.core.R.dimen.dp_16))
+            ) // 绘制 1.dp 圆角边框
             .clickable(onClick = onToggle) // 绑定点击事件
-            .padding(horizontal = 10.dp, vertical = 5.dp), // 设置胶囊内部左右/上下内边距
+            .padding(
+                horizontal = dimenDp(com.zsp.core.R.dimen.dp_10),
+                vertical = dimenDp(com.zsp.core.R.dimen.dp_5)
+            ), // 设置胶囊内部左右/上下内边距
         verticalAlignment = Alignment.CenterVertically, // 子项垂直居中
-        horizontalArrangement = Arrangement.spacedBy(4.dp) // 子项水平间距 4.dp
+        horizontalArrangement = Arrangement.spacedBy(dimenDp(com.zsp.core.R.dimen.dp_4)) // 子项水平间距 4.dp
     ) {
         // 【空间与布局说明】`11.sp` 使用可缩放像素（随系统字体大小缩放），配合 `maxLines = 1` 与 `softWrap = false` 保证胶囊标签始终单行不折行。
         Text( // 开关文字标签
             text = if (enabled) "真北补偿：开" else "真北补偿：关", // 根据状态显示对应文案
             color = textColor, // 应用文字颜色
-            fontSize = 11.sp, // 字号 11.sp
+            fontSize = dimenSp(com.zsp.core.R.dimen.sp_11), // 字号 11.sp
             fontWeight = if (enabled) FontWeight.SemiBold else FontWeight.Medium, // 开启时加粗强化层次
             maxLines = 1, // 限制单行显示
             softWrap = false // 禁止自动换行
@@ -553,7 +562,7 @@ private fun rememberLiveCompassData(trueNorthEnabled: Boolean = false): CompassD
                             rawRotMatrix, event.values
                         ) // 写入 rawRotMatrix
                         // 根据当前屏幕旋转方向重映射旋转矩阵坐标轴，保证方位角与屏幕朝向一致
-                        val (axisX, axisY) = when (currentDisplayRotation()) { // 根据旋转角度选择重映射轴
+                        val [axisX, axisY] = when (currentDisplayRotation()) { // 根据旋转角度选择重映射轴
                             Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X // 横屏 90° 映射
                             Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y // 倒屏 180° 映射
                             Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X // 横屏 270° 映射
