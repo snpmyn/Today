@@ -96,7 +96,8 @@ android {
             versionNameSuffix "-develop"
             applicationId "com.zsp.today.develop"
             buildConfigField "int", "ENVIRONMENT_TYPE", "1"
-            buildConfigField "String", "BACKUP_SUFFIX", "\"Develop\""
+            // 开发环境和生产环境备份后缀暂保一致 -> 方便调试
+            buildConfigField "String", "BACKUP_SUFFIX", "\"DP\""
         }
         // 生产环境
         product {
@@ -106,7 +107,8 @@ android {
             versionNameSuffix "-product"
             applicationId "com.zsp.today.product"
             buildConfigField "int", "ENVIRONMENT_TYPE", "2"
-            buildConfigField "String", "BACKUP_SUFFIX", "\"\""
+            // 开发环境和生产环境备份后缀暂保一致 -> 方便调试
+            buildConfigField "String", "BACKUP_SUFFIX", "\"DP\""
         }
     }
     compileOptions {
